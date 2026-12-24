@@ -22,8 +22,10 @@ function flow(g, c, r) {
 			const nx = x + a, ny = y + b;
 			if (!g.world.walkable(nx, ny)) continue;
 			if (a && b && (!g.world.walkable(nx, y) || !g.world.walkable(x, ny))) continue;
-			if (d + k < f[ny * N + nx]) {
-				f[ny * N + nx] = d + k;
+			const tile = g.world.grid[ny][nx];
+			const w = d + k + (tile === 'O' ? 70 : tile === 'o' ? 25 : 0);
+			if (w < f[ny * N + nx]) {
+				f[ny * N + nx] = w;
 				q.push([nx, ny]);
 			}
 		}
@@ -67,6 +69,27 @@ export function clearShot(g, ax, az, bx, bz) {
 	return true;
 }
 
+// Удары, которым стены не мешают
+const over = (a) => a.kind === 'lob' || a.kind === 'cloud' || a.kind === 'keys';
+function useGear(g, u, foe, d, open) {
+	if (Math.random() > 0.06 + g.skill * 0.1) return false;
+	if (g.mode === 'hot' && g.hot !== u) return u.gear.id === 'fork' || u.gear.id === 'popper' ? d < 2.5 : u.gear.id === 'spring';
+	switch (u.gear.id) {
+		case 'thermos':
+			return u.hp < u.max * 0.55;
+		case 'umbrella':
+			return u.hp < u.max * 0.7 && d < 7;
+		case 'metronome':
+			return d < 5;
+		case 'whistle':
+			return d < 6;
+		case 'spring':
+			return d > 3 && d < 6 && u.hp > u.max * 0.5;
+		default:
+			return d < u.gear.reach && (open || u.gear.id === 'shaker');
+	}
+}
+
 export function think(g, u, dt) {
 	const ai = u.ai;
 	ai.next = (ai.next ?? rnd(0, 0.3)) - dt;
@@ -103,17 +126,23 @@ export function think(g, u, dt) {
 	if (!foe || !foe.alive || ai.shot > 0) return;
 	if (!g.seen(foe, u.team)) return;
 	const a = u.def.attack;
-	const d = Math.hypot(foe.x - u.x, foe.z - u.z);
-	const lead = a.kind === 'lob' ? 0.42 + d * 0.045 : d / (a.speed || 11);
+	const d = Math.max(0.5, Math.hypot(foe.x - u.x, foe.z - u.z) - (foe.r > 1 ? 0.9 : 0));
+	const lead = a.kind === 'lob' || a.kind === 'cloud' ? 0.42 + d * 0.045 : d / (a.speed || 11);
 	const err = (1 - g.skill) * 0.2 + 0.05;
 	const k = 0.35 + g.skill * 0.6;
 	const tx = foe.x + (foe.vx || 0) * lead * k - u.x;
 	const tz = foe.z + (foe.vz || 0) * lead * k - u.z;
 	const ang = Math.atan2(tx, tz) + rnd(-err, err);
-	const open = a.kind === 'lob' || clearShot(g, u.x, u.z, foe.x, foe.z);
+	const open = over(a) || clearShot(g, u.x, u.z, foe.x, foe.z);
+	if (u.wait <= 0 && useGear(g, u, foe, d, open) && g.pocket(u, tx, tz, d)) {
+		ai.shot = 0.4;
+		return;
+	}
 	const s = u.def.solo;
-	const reach = { shock: 3.4, fanfare: 10, ring: 5, flock: 7, leap: s.range, tower: 5 }[s.kind];
-	if (u.charge >= SOLO_NEED && !foe.prop && d < reach && (open || s.kind === 'fanfare' || s.kind === 'leap') && Math.random() < 0.5) {
+	const reach = { shock: 3.4, fanfare: 10, ring: 5, flock: 7, leap: s.range, tower: 5, orbit: 3, spin: 3, pull: 5, heal: 6, drone: 3.6, piano: 7 }[s.kind];
+	if (s.kind === 'heal' && u.hp > u.max * 0.6) u.charge >= SOLO_NEED && (ai.hold = true);
+	else ai.hold = false;
+	if (u.charge >= SOLO_NEED && !ai.hold && (!foe.prop || foe.prop === 'boss') && d < reach && (open || ['fanfare', 'leap', 'piano', 'pull', 'drone', 'orbit', 'spin', 'heal'].includes(s.kind)) && Math.random() < 0.5) {
 		g.soloUp(u, tx, tz, d);
 		ai.shot = 0.6;
 		return;
@@ -125,6 +154,7 @@ export function think(g, u, dt) {
 
 function plan(g, u, ai) {
 	const a = u.def.attack;
+	if (g.mode === 'hot') return planHot(g, u, ai);
 	let foe = null;
 	let bs = 1e9;
 	let threat = 0;
@@ -138,7 +168,8 @@ function plan(g, u, ai) {
 			}
 			continue;
 		}
-		if (d > 10) continue;
+		if (d > 10 && o.prop !== 'boss') continue;
+		if (o.mine) continue;
 		if (d < 6) threat++;
 		const score = d + (o.hp / o.max) * 3 + (o.prop ? 2 : 0) - (o === ai.foe ? 1.2 : 0);
 		if (score < bs) {
@@ -176,14 +207,14 @@ function plan(g, u, ai) {
 	const stage = g.mode === 'stage';
 	if (foe) {
 		const d = Math.hypot(foe.x - u.x, foe.z - u.z) || 1;
-		const want = foe.prop === 'gift' ? Math.min(a.range * 0.6, 3) : a.kind === 'wave' ? 1.7 : a.kind === 'stream' ? 3.2 : a.range * 0.68;
+		const want = foe.prop === 'boss' ? Math.max(3.2, a.range * 0.75) : foe.prop === 'gift' ? Math.min(a.range * 0.6, 3) : a.kind === 'wave' ? 1.7 : a.kind === 'stream' || a.kind === 'spoons' ? 3.2 : a.range * 0.68;
 		if (stage && Math.hypot(u.x, u.z) < 3.4) {
 			ai.strafe = ai.flip;
 			ai.wander = ai.wander && Math.random() < 0.8 ? ai.wander : [rnd(-1.8, 1.8), rnd(-1.8, 1.8)];
 			return go(...ai.wander);
 		}
-		const open = a.kind === 'lob' || clearShot(g, u.x, u.z, foe.x, foe.z);
-		if (!foe.prop) ai.strafe = open && d < a.range ? ai.flip : 0;
+		const open = over(a) || clearShot(g, u.x, u.z, foe.x, foe.z);
+		if (!foe.prop || foe.prop === 'boss') ai.strafe = open && d < a.range ? ai.flip : 0;
 		if (!open || d > want + 0.8 || (u.ammo < 1 && d > want + 2)) return go(foe.x, foe.z);
 		if (d < want - 0.8 || (u.ammo < 0.6 && threat > 1)) return go(u.x - ((foe.x - u.x) / d) * 3, u.z - ((foe.z - u.z) / d) * 3);
 		return go(u.x, u.z);
@@ -201,4 +232,44 @@ function plan(g, u, ai) {
 		ai.roam = near && Math.random() < 0.8 ? [near.x + rnd(-2, 2), near.z + rnd(-2, 2)] : g.freeSpot(0);
 	}
 	go(...ai.roam);
+}
+
+// Горячая пластинка: с ней догоняем, без неё убегаем.
+function planHot(g, u, ai) {
+	const h = g.hot;
+	ai.strafe = 0;
+	const set = (x, z) => {
+		ai.x = clamp(x, -12.4, 12.4);
+		ai.z = clamp(z, -12.4, 12.4);
+	};
+	if (h === u) {
+		let best = null;
+		let bd = 1e9;
+		for (const o of g.units) {
+			if (o === u || !o.alive || !o.def) continue;
+			const d = Math.hypot(o.x - u.x, o.z - u.z) + (o === ai.foe ? -1 : 0);
+			if (d < bd) {
+				bd = d;
+				best = o;
+			}
+		}
+		ai.foe = best;
+		if (best) set(best.x + best.vx * 0.4, best.z + best.vz * 0.4);
+		return;
+	}
+	const d = h ? Math.hypot(h.x - u.x, h.z - u.z) : 99;
+	ai.foe = d < 5 ? h : null;
+	if (d < 7) {
+		if (!ai.run || Math.random() < 0.12) ai.run = rnd(-0.9, 0.9);
+		const away = Math.atan2(u.x - h.x, u.z - h.z) + ai.run;
+		let x = u.x + Math.sin(away) * 5;
+		let z = u.z + Math.cos(away) * 5;
+		if (Math.max(Math.abs(x), Math.abs(z)) > 12) {
+			x = u.x + Math.cos(away) * 5 * Math.sign(ai.run || 1);
+			z = u.z - Math.sin(away) * 5 * Math.sign(ai.run || 1);
+		}
+		return set(x, z);
+	}
+	if (!ai.roam || Math.random() < 0.06) ai.roam = g.freeSpot(0);
+	set(...ai.roam);
 }

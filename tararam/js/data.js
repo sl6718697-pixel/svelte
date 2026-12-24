@@ -4,9 +4,9 @@ export const BPM = 112;
 // attack.kind: wave | blast | cymbal | stream | whistle | lob
 export const HEROES = [
 	{
-		id: 'boom', name: 'Бум', role: 'Ближний бой', price: 0, hp: 285, speed: 3.7,
+		id: 'boom', name: 'Бум', role: 'Ближний бой', price: 0, hp: 325, speed: 3.9,
 		about: 'Барабанщик уличного оркестра. Чем ближе подойдёт, тем громче прилетит.',
-		attack: { name: 'Большой барабан', kind: 'wave', dmg: 12, count: 5, spread: 0.9, range: 4.7, speed: 11, size: 0.3, reload: 1.45 },
+		attack: { name: 'Большой барабан', kind: 'wave', dmg: 13, count: 5, spread: 0.86, range: 5, speed: 11, size: 0.3, reload: 1.45 },
 		solo: { name: 'Дробь', kind: 'shock', dmg: 38, radius: 4, text: 'Ударная волна вокруг: отбрасывает всех и ломает ящики.' },
 		look: { skin: '#f0b48c', main: '#d8304a', second: '#fff1d6', accent: '#f6c445', hair: '#4a2a1c', shoe: '#20262e' }
 	},
@@ -44,6 +44,48 @@ export const HEROES = [
 		attack: { name: 'Сабвуфер', kind: 'lob', dmg: 27, count: 1, spread: 0, range: 7.6, speed: 0, size: 1.5, reload: 1.7 },
 		solo: { name: 'Колонка', kind: 'tower', dmg: 13, range: 5, radius: 3.1, text: 'Ставит колонку. Она качает и бьёт всех соперников рядом.' },
 		look: { skin: '#7d4e34', main: '#6b3fc4', second: '#1f2340', accent: '#5cf0c8', hair: '#5cf0c8', shoe: '#f4f4f4' }
+	},
+	{
+		id: 'bubna', name: 'Бубна', role: 'Бумеранг', price: 600, hp: 205, speed: 3.8,
+		about: 'Плясунья с бубном. Бубен летит туда и обратно и бьёт оба раза.',
+		attack: { name: 'Бубен', kind: 'boomer', dmg: 20, count: 1, spread: 0, range: 6.4, speed: 11, size: 0.42, reload: 1.5 },
+		solo: { name: 'Хоровод', kind: 'orbit', dmg: 13, radius: 2.5, text: 'Пять бубнов пять секунд кружат рядом и бьют всех, кто подошёл.' },
+		look: { skin: '#e9a878', main: '#ef6a2f', second: '#1fa3a0', accent: '#ffd75e', hair: '#2a1a18', shoe: '#8c2f2a' }
+	},
+	{
+		id: 'struna', name: 'Струна', role: 'Пробивает насквозь', price: 1000, hp: 176, speed: 3.55,
+		about: 'Контрабасистка в очках. Одна низкая нота проходит сквозь всю толпу.',
+		attack: { name: 'Щипок', kind: 'pluck', dmg: 27, count: 1, spread: 0, range: 7.8, speed: 18, size: 0.34, reload: 1.6 },
+		solo: { name: 'Иди сюда', kind: 'pull', dmg: 24, radius: 6, text: 'Струны подтягивают к ней всех соперников рядом и замедляют их.' },
+		look: { skin: '#ffd9bd', main: '#7b2242', second: '#2a2c3d', accent: '#c4703a', hair: '#8c4a24', shoe: '#17191f' }
+	},
+	{
+		id: 'lozhkin', name: 'Ложкин', role: 'Скорострел', price: 1500, hp: 222, speed: 3.9,
+		about: 'Виртуоз на деревянных ложках. Мечет их с двух рук без передышки.',
+		attack: { name: 'Расписные ложки', kind: 'spoons', dmg: 14, count: 4, spread: 0, range: 5.6, speed: 13, size: 0.26, gap: 0.08, reload: 1.3 },
+		solo: { name: 'Вихрь', kind: 'spin', dmg: 15, radius: 2, text: 'Три секунды крутится с ложками: быстрый, крепкий и опасный.' },
+		look: { skin: '#ffd0a8', main: '#f7f1e3', second: '#d62f2f', accent: '#f3bd35', hair: '#e8c25a', shoe: '#5a3322' }
+	},
+	{
+		id: 'guslya', name: 'Гусля', role: 'Лекарь', price: 1700, hp: 180, speed: 3.65,
+		about: 'Странник с гуслями. Каждое попадание лечит его и своих рядом.',
+		attack: { name: 'Перезвон', kind: 'harp', dmg: 14, count: 3, spread: 0.34, range: 7, speed: 12, size: 0.26, reload: 1.5 },
+		solo: { name: 'Колыбельная', kind: 'heal', dmg: 0, radius: 5, text: 'Возвращает больше половины здоровья себе и команде и даёт щит.' },
+		look: { skin: '#f6c7a0', main: '#3f56c9', second: '#e9eefc', accent: '#d9a441', hair: '#f0d48a', shoe: '#6b4a2f' }
+	},
+	{
+		id: 'volyna', name: 'Волына', role: 'Гудящие облака', price: 2300, hp: 205, speed: 3.5,
+		about: 'Волынщик в клетчатой юбке. Там, где он прошёл, ещё долго гудит.',
+		attack: { name: 'Гул', kind: 'cloud', dmg: 9, count: 1, spread: 0, range: 6.8, speed: 0, size: 1.45, reload: 1.9 },
+		solo: { name: 'Туман над болотом', kind: 'drone', dmg: 11, radius: 3.8, text: 'Огромное гудящее облако бьёт и замедляет всех внутри шесть секунд.' },
+		look: { skin: '#ffcdb0', main: '#2d3a4f', second: '#a8324a', accent: '#f0c64a', hair: '#e2672a', shoe: '#17191f' }
+	},
+	{
+		id: 'klavisha', name: 'Клавиша', role: 'Бьёт за стены', price: 2800, hp: 170, speed: 3.6,
+		about: 'Бывшая учительница музыки. Клавиши выскакивают из-под земли даже за стеной.',
+		attack: { name: 'Гамма', kind: 'keys', dmg: 30, count: 1, spread: 0, range: 6.2, speed: 13, size: 0.8, reload: 1.75 },
+		solo: { name: 'Рояль в кустах', kind: 'piano', dmg: 72, range: 7.5, radius: 2.5, text: 'На указанное место падает рояль. Лучше там не стоять.' },
+		look: { skin: '#f2c9ae', main: '#17191f', second: '#ffffff', accent: '#ff5a7a', hair: '#cdd3e6', shoe: '#ff5a7a' }
 	}
 ];
 export const heroById = (id) => HEROES.find((h) => h.id === id);
@@ -61,25 +103,76 @@ export const SKINS = [
 	{ id: 'fyut-cat', hero: 'fyut', name: 'Котёнок', cur: 'notes', price: 800, hat: 'ears', look: { main: '#f28a3c', second: '#fff0df', accent: '#5a3b2c', hair: '#f28a3c' } },
 	{ id: 'fyut-knit', hero: 'fyut', name: 'Снежок', cur: 'records', price: 180, hat: 'knit', look: { main: '#9fd8ff', second: '#ffffff', accent: '#ff5b6e', hair: '#e8d9b8' } },
 	{ id: 'scratch-pot', hero: 'scratch', name: 'Кухонный бит', cur: 'notes', price: 900, hat: 'pot', look: { main: '#e4572e', second: '#33272a', accent: '#ffd84f', hair: '#ffd84f' } },
-	{ id: 'scratch-gold', hero: 'scratch', name: 'Золотая пластинка', cur: 'records', price: 260, hat: 'crown', look: { main: '#20222e', second: '#f4c443', accent: '#ffe9a6', hair: '#f4c443' } }
+	{ id: 'scratch-gold', hero: 'scratch', name: 'Золотая пластинка', cur: 'records', price: 260, hat: 'crown', look: { main: '#20222e', second: '#f4c443', accent: '#ffe9a6', hair: '#f4c443' } },
+	{ id: 'bubna-flower', hero: 'bubna', name: 'Венок', cur: 'notes', price: 700, hat: 'flower', look: { main: '#5fae4b', second: '#fff4d8', accent: '#ff7fa5', hair: '#c98a3a' } },
+	{ id: 'bubna-crown', hero: 'bubna', name: 'Царица ярмарки', cur: 'records', price: 200, hat: 'crown', look: { main: '#7a2bb0', second: '#ffd34d', accent: '#ffffff', hair: '#1c1420' } },
+	{ id: 'struna-beret', hero: 'struna', name: 'Парижская', cur: 'notes', price: 800, hat: 'beret', look: { main: '#2f5f9e', second: '#f4f0e6', accent: '#b5402e', hair: '#1f1a22' } },
+	{ id: 'struna-knit', hero: 'struna', name: 'Зимний вечер', cur: 'records', price: 200, hat: 'knit', look: { main: '#e8f3fa', second: '#3c7fb8', accent: '#d8304a', hair: '#e8c98a' } },
+	{ id: 'lozhkin-pot', hero: 'lozhkin', name: 'Шеф-повар', cur: 'notes', price: 800, hat: 'pot', look: { main: '#ffffff', second: '#2f3b4a', accent: '#9fb3bd', hair: '#4a2f20' } },
+	{ id: 'lozhkin-mush', hero: 'lozhkin', name: 'Боровик', cur: 'records', price: 220, hat: 'mush', look: { main: '#e9d6b4', second: '#5f7f3a', accent: '#c4553a', hair: '#8a5a34' } },
+	{ id: 'guslya-flower', hero: 'guslya', name: 'Летний ветер', cur: 'notes', price: 900, hat: 'flower', look: { main: '#2e9d8c', second: '#fff7d9', accent: '#ff9a4d', hair: '#a8562e' } },
+	{ id: 'guslya-crown', hero: 'guslya', name: 'Князь струн', cur: 'records', price: 260, hat: 'crown', look: { main: '#9c1f2e', second: '#ffe3a1', accent: '#f4c443', hair: '#3a2a22' } },
+	{ id: 'volyna-cone', hero: 'volyna', name: 'Стройка века', cur: 'notes', price: 900, hat: 'cone', look: { main: '#f0a21c', second: '#30343c', accent: '#ffffff', hair: '#5a3a26' } },
+	{ id: 'volyna-duck', hero: 'volyna', name: 'Утиный марш', cur: 'records', price: 260, hat: 'duck', look: { main: '#2f86c9', second: '#ffd84a', accent: '#ff8a2f', hair: '#f6e27a' } },
+	{ id: 'klavisha-cat', hero: 'klavisha', name: 'Кошка на рояле', cur: 'notes', price: 1000, hat: 'ears', look: { main: '#6a6f86', second: '#ffe2ea', accent: '#ffb84d', hair: '#6a6f86', shoe: '#ffffff' } },
+	{ id: 'klavisha-duck', hero: 'klavisha', name: 'В ванной лучше поётся', cur: 'records', price: 280, hat: 'duck', look: { main: '#6fd0ea', second: '#ffffff', accent: '#ffd84a', hair: '#ffffff', shoe: '#ffd84a' } },
+	{ id: 'duda-duck', hero: 'duda', name: 'После дождя', cur: 'records', price: 240, hat: 'duck', look: { main: '#37a7d8', second: '#ffd84a', accent: '#ffffff', hair: '#123f5c', shoe: '#ffd84a' } },
+	{ id: 'meha-mush', hero: 'meha', name: 'Лесной дед', cur: 'records', price: 260, hat: 'mush', look: { main: '#7a5230', second: '#efe2c0', accent: '#d8402e', hair: '#b9c98a' } },
+	{ id: 'fyut-mush', hero: 'fyut', name: 'Опёнок', cur: 'records', price: 200, hat: 'mush', look: { main: '#f0e0bd', second: '#8a5fc4', accent: '#8a5fc4', hair: '#5a3a2a' } },
+	{ id: 'scratch-cat', hero: 'scratch', name: 'Ночной кот', cur: 'records', price: 240, hat: 'ears', look: { main: '#14151d', second: '#ff3d7f', accent: '#ff3d7f', hair: '#14151d' } }
 ];
 
-// Наборы за донат. Содержимое всегда известно заранее: никаких платных случайных коробок.
+// Карманное оружие: подходит любому герою, перезаряжается по времени.
+export const GEAR = [
+	{ id: 'popper', name: 'Хлопушка', cur: 'notes', price: 0, cd: 9, reach: 3.2, text: 'Залп конфетти в упор. Отталкивает.' },
+	{ id: 'spring', name: 'Пружина', cur: 'notes', price: 300, cd: 9, reach: 5, text: 'Прыжок вперёд, можно через стену.' },
+	{ id: 'thermos', name: 'Термос', cur: 'notes', price: 500, cd: 18, reach: 0, text: 'Горячий чай лечит на 35%.' },
+	{ id: 'metronome', name: 'Метроном', cur: 'notes', price: 700, cd: 11, reach: 0, text: 'Ставится на пол и взрывается под соперником.' },
+	{ id: 'sling', name: 'Рогатка', cur: 'notes', price: 900, cd: 9, reach: 10, text: 'Дальний выстрел насквозь.' },
+	{ id: 'fork', name: 'Камертон', cur: 'notes', price: 1100, cd: 14, reach: 3.6, text: 'Звон замедляет всех вокруг.' },
+	{ id: 'umbrella', name: 'Зонтик', cur: 'notes', price: 1300, cd: 16, reach: 0, text: 'Четыре секунды половина урона мимо.' },
+	{ id: 'harmonica', name: 'Губная гармошка', cur: 'records', price: 120, cd: 13, reach: 5, text: 'Двенадцать нот во все стороны.' },
+	{ id: 'shaker', name: 'Погремушка', cur: 'records', price: 150, cd: 13, reach: 7, text: 'Разлетается на три взрыва.' },
+	{ id: 'whistle', name: 'Свисток дворника', cur: 'records', price: 180, cd: 18, reach: 0, text: 'Показывает всех в укрытиях и ускоряет.' }
+];
+export const TRAILS = [
+	{ id: 'snow', name: 'Снежок', price: 60, cols: ['#ffffff', '#cfeaff'] },
+	{ id: 'leaves', name: 'Листопад', price: 80, cols: ['#ff8a3d', '#d8402e', '#ffcf3d'] },
+	{ id: 'sparks', name: 'Искры', price: 110, cols: ['#ffe08a', '#ff5a45'] },
+	{ id: 'mint', name: 'Неон', price: 130, cols: ['#5cf0c8', '#ff3d9a'] },
+	{ id: 'rainbow', name: 'Радуга', price: 180, cols: ['#ff5a45', '#ffcf3d', '#5fe08a', '#58d0ea', '#a77bff'] }
+];
+
+// Наборы за донат. Новые добавлять только в конец: номер набора зашит в коды. Содержимое всегда известно заранее: никаких платных случайных коробок.
 export const PACKS = [
 	{ id: 'coin', name: 'Монетка в шляпу', records: 100, notes: 0, lines: ['100 пластинок'] },
 	{ id: 'handful', name: 'Стопка пластинок', records: 350, notes: 300, lines: ['350 пластинок', '300 нот'] },
 	{ id: 'crate', name: 'Ящик пластинок', records: 1000, notes: 1000, lines: ['1000 пластинок', '1000 нот'] },
 	{ id: 'newyear', name: 'Новогодний набор', records: 200, notes: 500, skin: 'boom-ny', lines: ['Облик «Новогодний залп»', '200 пластинок', '500 нот'] },
 	{ id: 'fanclub', name: 'Фан-клуб', records: 150, notes: 0, double: true, lines: ['Двойные ноты за бои навсегда', 'Золотое имя', '150 пластинок'] },
-	{ id: 'headliner', name: 'Хедлайнер', records: 500, notes: 2000, heroes: true, lines: ['Все шесть героев', '500 пластинок', '2000 нот'] }
+	{ id: 'headliner', name: 'Хедлайнер', records: 500, notes: 2000, heroes: 'all', lines: ['Все двенадцать героев', '500 пластинок', '2000 нот'] },
+	{ id: 'pocketful', name: 'Полные карманы', records: 0, notes: 300, gear: 'all', lines: ['Всё карманное оружие', '300 нот'] },
+	{ id: 'trails', name: 'Красиво иду', records: 40, notes: 0, trails: 'all', lines: ['Все следы за героем', '40 пластинок'] },
+	{ id: 'pass', name: 'Абонемент', records: 0, notes: 0, pass: true, lines: ['Второй ряд наград в «Подарках», за пройденные шаги отдаём сразу'] },
+	{ id: 'shift', name: 'Новая смена', records: 100, notes: 300, heroes: ['bubna', 'struna', 'lozhkin'], lines: ['Бубна, Струна и Ложкин', '100 пластинок', '300 нот'] },
+	{ id: 'bigband', name: 'Большой состав', records: 100, notes: 300, heroes: ['guslya', 'volyna', 'klavisha'], lines: ['Гусля, Волына и Клавиша', '100 пластинок', '300 нот'] },
+	{ id: 'closet', name: 'Гримёрка', records: 0, notes: 0, skins: 'notes', lines: ['Все двенадцать обликов, которые продаются за ноты'] },
+	{ id: 'cart', name: 'Тележка пластинок', records: 2500, notes: 2500, lines: ['2500 пластинок', '2500 нот'] },
+	{ id: 'starter', name: 'Первый выход', records: 120, notes: 400, heroes: ['dzyn'], lines: ['Герой Дзынь', '120 пластинок', '400 нот'] },
+	{ id: 'legend', name: 'Легенда двора', records: 3000, notes: 5000, heroes: 'all', skins: 'all', gear: 'all', trails: 'all', pass: true, double: true, lines: ['Все герои, облики, оружие и следы', 'Абонемент и двойные ноты', '3000 пластинок, 5000 нот'] }
 ];
 
 export const MODES = [
 	{ id: 'solo', name: 'Сам за себя', text: 'Восемь музыкантов, один победитель. Тишина наступает с краёв.' },
 	{ id: 'stage', name: 'Держи сцену', text: '3 на 3. Стойте на сцене в центре, пока шкала не дойдёт до 100.' },
-	{ id: 'bands', name: 'Битва групп', text: '3 на 3. Кто первым выбьет соперников 10 раз.' }
+	{ id: 'bands', name: 'Битва групп', text: '3 на 3. Кто первым выбьет соперников 10 раз.' },
+	{ id: 'hot', name: 'Горячая пластинка', text: 'Восемь игроков. Пластинка горит: попади в другого, чтобы отдать. У кого догорит, тот выбыл.' },
+	{ id: 'duel', name: 'Дуэль', text: 'Один на один до трёх побед.' },
+	{ id: 'boss', name: 'Оркестрион', text: 'Втроём против огромной музыкальной машины. На команду восемь попыток.' }
 ];
+export const FFA = { solo: true, hot: true };
 
+// > < ^ v лента  o батут  O люк
 // . пол  # стена  T высокий предмет  x ящик  g укрытие  w провал или вода  = рельсы
 // Записана верхняя половина карты и середина, низ получается поворотом на 180°.
 export const MAPS = [
@@ -182,6 +275,106 @@ export const MAPS = [
 			'......=.............=......',
 			'.##...=.......'
 		]
+	},
+	{
+		id: 'pier', name: 'Пристань', text: 'Доски, сети и вода со всех сторон.',
+		theme: { sky: '#8ed0e0', floor: ['#c89a68', '#bf9060'], line: '#8f653d', wall: '#d9e3e6', top: '#2f6f9e', crate: '#d0793a', hide: 'nets', hideCol: ['#3f8f86', '#e9d9a8', '#ff7a4d'], pit: '#1f7fa6', tall: 'mast', sun: '#fff0cf', sunI: 2.7, amb: '#a5d6e6', ambI: 1.9, out: '#1f7fa6', dir: [6, 12, -4] },
+		rows: [
+			'...........................',
+			'...........................',
+			'..wwww......T......wwww....',
+			'..wwww..gg.....gg..wwww....',
+			'........gg.....gg..........',
+			'....##.....www.....##......',
+			'.gg.#......www......#.gg...',
+			'.gg.....x.......x.....gg...',
+			'....T...xx.....xx...T......',
+			'.ww..........g..........ww.',
+			'.ww..##.....ggg.....##..ww.',
+			'.ww..#...............#..ww.',
+			'........w.........w........',
+			'..ggg...w.....'
+		]
+	},
+	{
+		id: 'factory', name: 'Завод пластинок', text: 'Ленты везут сами. Беги по ходу или против.',
+		theme: { sky: '#39345a', floor: ['#6d6a86', '#66637f'], line: '#524f6b', wall: '#e0a030', top: '#2a2838', crate: '#4fa3a8', hide: 'sleeves', hideCol: ['#ff5a45', '#ffd34d', '#58c4c9'], pit: '#ff7a2a', tall: 'press', sun: '#ffe7c4', sunI: 2.4, amb: '#a59fd8', ambI: 2.1, out: '#2b2745', dir: [-6, 12, 5] },
+		rows: [
+			'...........................',
+			'...........................',
+			'...gg...##.......##...gg...',
+			'...gg...#.........#...gg...',
+			'..>>>>>>>>>>>>>>>>>>>>>v...',
+			'.......................v...',
+			'.##..T....gg...gg....T.v...',
+			'..#.......gg...gg......v...',
+			'.....xx.............xx.v...',
+			'..ww......#.....#......v...',
+			'..ww......#.....#..ww..v...',
+			'.gg....T...........ww..v...',
+			'.gg........................',
+			'.....xx...#...'
+		]
+	},
+	{
+		id: 'park', name: 'Луна-парк', text: 'Батуты перекидывают через стены.',
+		theme: { sky: '#ffb3cf', floor: ['#8fd6c8', '#84ccbe'], line: '#66b3a5', wall: '#f5587b', top: '#fff3d1', crate: '#f7a934', hide: 'candy', hideCol: ['#ffd1e6', '#c9e6ff', '#ffffff'], pit: '#4d7fd6', tall: 'lolly', sun: '#fff3df', sunI: 2.7, amb: '#e6b9d8', ambI: 1.8, out: '#6fbfae', dir: [5, 13, 5] },
+		rows: [
+			'...........................',
+			'...........................',
+			'....ggg...#.o.#...ggg......',
+			'....ggg...##.##...ggg......',
+			'..T.....................T..',
+			'......##..ww.ww..##........',
+			'.o....#...ww.ww...#....o...',
+			'......#...........#........',
+			'..gg.....x..T..x.....gg....',
+			'..gg..................gg...',
+			'......o............o.......',
+			'.##.....##.....##.....##...',
+			'.#......#.......#......#...',
+			'....gg........'
+		]
+	},
+	{
+		id: 'theatre', name: 'Театр', text: 'За кулисами темно, а люки ведут на другой конец сцены.',
+		theme: { sky: '#2a0f1c', floor: ['#9a5a34', '#8f5230'], line: '#6b3a20', wall: '#7a1528', top: '#e3b04b', crate: '#c79a5a', hide: 'drapes', hideCol: ['#c2243c', '#a01a30', '#f0c05a'], pit: '#1b0a14', tall: 'candle', sun: '#ffdca8', sunI: 2.5, amb: '#c98a9a', ambI: 2.0, out: '#4a1424', dir: [4, 13, 6] },
+		rows: [
+			'...........................',
+			'...........................',
+			'..O...ggg.........ggg......',
+			'......ggg..#...#..ggg......',
+			'..##.......#...#.......##..',
+			'..#...T.............T...#..',
+			'.........xx.....xx.........',
+			'.gg...##.....w.....##...gg.',
+			'.gg...#.....www.....#...gg.',
+			'.gg..........w..........gg.',
+			'....x...T.........T...x....',
+			'....x.................x....',
+			'..#.....gg.......gg.....#..',
+			'..#.O...gg....'
+		]
+	},
+	{
+		id: 'glade', name: 'Поляна', text: 'Грибы выше головы и заросли, где легко потеряться.',
+		theme: { sky: '#243b55', floor: ['#4f7d4a', '#487544'], line: '#3b6239', wall: '#6f7683', top: '#8fa36a', crate: '#9a6a3c', hide: 'ferns', hideCol: ['#2c6f4f', '#4a9a5c', '#a5d66a'], pit: '#235a78', tall: 'mushroom', sun: '#d8e6ff', sunI: 2.4, amb: '#8fb0c9', ambI: 2.3, out: '#2f5238', dir: [-6, 12, -3] },
+		rows: [
+			'...........................',
+			'...........................',
+			'...gggg....T...T....gggg...',
+			'...gggg.............gggg...',
+			'...gg....ggg...ggg....gg...',
+			'......#..ggg...ggg..#......',
+			'.....##.............##.....',
+			'.gg.......T.....T.......gg.',
+			'.ggg...ww....x....ww...ggg.',
+			'.ggg...ww...xxx...ww...ggg.',
+			'.gg.....................gg.',
+			'.....T..gg.......gg..T.....',
+			'..##....gg.......gg....##..',
+			'..#...........'
+		]
 	}
 ];
 
@@ -189,10 +382,11 @@ export function gridOf(map) {
 	const g = [];
 	const pad = (s, n) => (s + '.'.repeat(n)).slice(0, n);
 	const half = (N - 1) / 2;
+	const turn = (row) => [...row].reverse().map((k) => ({ '>': '<', '<': '>', '^': 'v', v: '^' })[k] || k);
 	for (let r = 0; r < half; r++) g[r] = [...pad(map.rows[r], N)];
-	for (let r = 0; r < half; r++) g[N - 1 - r] = [...g[r]].reverse();
+	for (let r = 0; r < half; r++) g[N - 1 - r] = turn(g[r]);
 	const left = [...pad(map.rows[half], half + 1)];
-	g[half] = [...left, ...left.slice(0, half).reverse()];
+	g[half] = [...left, ...turn(left.slice(0, half))];
 	return g;
 }
 

@@ -1,5 +1,5 @@
 import * as THREE from '../lib/three.module.js';
-import { N, heroById, HEROES, SKINS, levelMul } from './data.js';
+import { N, heroById, HEROES, SKINS, GEAR, TRAILS, FFA, levelMul } from './data.js';
 import { buildHero, shotGeo, toon } from './models.js';
 import { buildWorld, SPAWNS, toWorld, toTile, lightFor } from './world.js';
 import { think } from './bots.js';
@@ -14,7 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const SOLO_NEED = 150;
 
 export class Game {
-	constructor({ renderer, hud, input, map, mode, hero, skin, level, name, gold, claps, onEnd, onKill }) {
+	constructor({ renderer, hud, input, map, mode, hero, skin, level, name, gold, claps, gear, trail, onEnd, onKill }) {
 		Object.assign(this, { renderer, hud, input, map, mode, onEnd, onKill });
 		this.g2 = hud.getContext('2d');
 		this.scene = new THREE.Scene();
@@ -31,6 +31,10 @@ export class Game {
 		this.later = [];
 		this.texts = [];
 		this.flows = new Map();
+		this.zones = [];
+		this.ffa = !!FFA[mode];
+		this.goal = mode === 'duel' ? 3 : 10;
+		this.lives = 8;
 		this.t = -3.1;
 		this.over = 0;
 		this.shake = 0;
@@ -51,25 +55,35 @@ export class Game {
 			const own = SKINS.filter((s) => s.hero === id);
 			const sk = Math.random() < 0.35 ? own[Math.floor(Math.random() * own.length)].id : '';
 			const lv = clamp(Math.round(level + rnd(-1.4, 0.7 + this.skill)), 1, 8);
-			return this.addUnit({ id, skin: sk, level: lv, team, at, name: pool.pop(), bot: true });
+			const gr = Math.random() < 0.4 + this.skill * 0.5 ? GEAR[Math.floor(Math.random() * GEAR.length)].id : 'popper';
+			const tr = Math.random() < 0.25 ? TRAILS[Math.floor(Math.random() * TRAILS.length)].id : '';
+			return this.addUnit({ id, skin: sk, level: lv, team, at, name: pool.pop(), bot: true, gear: gr, trail: tr });
 		};
-		if (mode === 'solo') {
+		const mine = { id: hero, skin, level, team: 0, name, gold, gear, trail };
+		if (this.ffa) {
 			const spots = SPAWNS.solo.slice().sort(() => Math.random() - 0.5);
-			this.me = this.addUnit({ id: hero, skin, level, team: 0, at: spots[0], name, gold });
+			this.me = this.addUnit({ ...mine, at: spots[0] });
 			for (let i = 1; i < 8; i++) bot(i, spots[i]);
-			this.placeChests();
+			if (mode === 'solo') this.placeChests();
+			else this.hotMesh = this.addMesh('hotrec');
+		} else if (mode === 'duel') {
+			this.me = this.addUnit({ ...mine, at: SPAWNS.duel[0] });
+			bot(1, SPAWNS.duel[1]);
 		} else {
-			this.me = this.addUnit({ id: hero, skin, level, team: 0, at: SPAWNS.a[1], name, gold });
+			this.me = this.addUnit({ ...mine, at: SPAWNS.a[1] });
 			bot(0, SPAWNS.a[0]);
 			bot(0, SPAWNS.a[2]);
-			SPAWNS.b.forEach((s) => bot(1, s));
+			if (mode === 'boss') {
+				const [x, z] = toWorld(...SPAWNS.boss[0]);
+				this.boss = this.addProp('boss', 1, x, z, Math.round((5000 + this.skill * 2400) * levelMul(level)), { r: 1.35, wait: 2.5, step: 0, name: 'Оркестрион', face: 0 });
+			} else SPAWNS.b.forEach((s) => bot(1, s));
 		}
 		this.cam.set(this.me.x, 0, this.me.z);
 		this.makeAim();
 		this.resize();
 	}
 
-	addUnit({ id, skin, level, team, at, name, bot = false, gold = false }) {
+	addUnit({ id, skin, level, team, at, name, bot = false, gold = false, gear = 'popper', trail = '' }) {
 		const def = heroById(id);
 		const model = buildHero(id, skin);
 		const [x, z] = toWorld(...at);
@@ -77,7 +91,8 @@ export class Game {
 		const u = {
 			def, model, team, name, bot, gold, level, home: [x, z], x, z, vx: 0, vz: 0, px: 0, pz: 0, r: 0.4,
 			max: Math.round(def.hp * mul), mul, face: team === 1 ? 0 : Math.PI, ammo: 3, charge: 0, vol: 0, kills: 0,
-			alive: true, reveal: 0, calm: 9, flash: 0, cool: 0, slow: 0, speed: 0, shield: 0, loud: 0, leap: null, back: 0, mx: 0, mz: 0, ai: {}
+			alive: true, reveal: 0, calm: 9, flash: 0, cool: 0, slow: 0, speed: 0, shield: 0, loud: 0, leap: null, back: 0, mx: 0, mz: 0, ai: {},
+			gear: GEAR.find((g) => g.id === gear) || GEAR[0], wait: 3, trail: TRAILS.find((q) => q.id === trail)
 		};
 		u.hp = u.max;
 		model.root.position.set(x, 0, z);
@@ -85,6 +100,13 @@ export class Game {
 		this.scene.add(model.root);
 		this.units.push(u);
 		return u;
+	}
+	addMesh(kind) {
+		const m = new THREE.Mesh(shotGeo(kind), this.mat);
+		m.castShadow = true;
+		m.visible = false;
+		this.scene.add(m);
+		return m;
 	}
 	addProp(kind, team, x, z, hp, extra = {}) {
 		const mesh = new THREE.Mesh(shotGeo(kind), this.mat.clone());
@@ -132,6 +154,14 @@ export class Game {
 			this.scene.add(m);
 			return { m, life: 0 };
 		});
+		const zg = new THREE.CircleGeometry(1, 40);
+		this.zoneMesh = Array.from({ length: 14 }, () => {
+			const m = new THREE.Mesh(zg, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.34, depthWrite: false }));
+			m.rotation.x = -HALF;
+			m.visible = false;
+			this.scene.add(m);
+			return m;
+		});
 		if (this.mode === 'solo') {
 			const g = new THREE.BoxGeometry(1, 1, 1);
 			const m = new THREE.MeshBasicMaterial({ color: '#4a4560', transparent: true, opacity: 0.62, depthWrite: false });
@@ -171,7 +201,7 @@ export class Game {
 
 	// ---------- бой ----------
 	seen(u, team) {
-		if (u.team === team || u.prop || u.reveal > 0) return true;
+		if (u.team === team || u === this.hot || u.prop || u.reveal > 0) return true;
 		if (this.world.cell(u.x, u.z) !== 'g') return true;
 		return this.units.some((o) => o.alive && !o.prop && o.team === team && (o.x - u.x) ** 2 + (o.z - u.z) ** 2 < 4.4);
 	}
@@ -201,12 +231,27 @@ export class Game {
 			this.lob(u, u.x + Math.sin(ang) * d, u.z + Math.cos(ang) * d, a.dmg * pw, a.size, tact);
 			return true;
 		}
+		if (a.kind === 'cloud') {
+			const d = clamp(dist, 1.2, a.range);
+			this.lob(u, u.x + Math.sin(ang) * d, u.z + Math.cos(ang) * d, a.dmg * 1.4 * pw, a.size, tact, 'cloud', { zone: { r: a.size, life: 3, dmg: a.dmg * pw, color: '#a8324a' } });
+			return true;
+		}
+		if (a.kind === 'keys') {
+			const hit = new Set();
+			for (let i = 1; i <= 5; i++) {
+				const x = u.x + (Math.sin(ang) * a.range * i) / 5;
+				const z = u.z + (Math.cos(ang) * a.range * i) / 5;
+				this.later.push({ t: i * 0.09, f: () => this.keyUp(u, x, z, a.size, a.dmg * pw, hit) });
+			}
+			return true;
+		}
 		for (let i = 0; i < a.count; i++) {
 			const k = a.count > 1 ? i / (a.count - 1) - 0.5 : 0;
 			const fire = () => {
 				if (!u.alive) return;
 				const base = a.gap ? u.face : ang;
-				this.shoot(u, a.kind, base + k * a.spread, a, a.dmg * pw, { tact });
+				const side = a.kind === 'spoons' ? (i % 2 ? 0.26 : -0.26) : 0;
+				this.shoot(u, a.kind, base + k * a.spread, a, a.dmg * pw, { tact, side, pierce: a.kind === 'pluck' || a.kind === 'boomer', back: a.kind === 'boomer' ? 1 : 0, heal: a.kind === 'harp' });
 			};
 			if (a.gap) this.later.push({ t: i * a.gap, f: fire });
 			else fire();
@@ -218,18 +263,138 @@ export class Game {
 		const sx = Math.sin(ang);
 		const cz = Math.cos(ang);
 		const s = { mesh, kind, u, team: u.team, x: u.x + sx * 0.5, z: u.z + cz * 0.5, y: 0.85, vx: sx * a.speed, vz: cz * a.speed, left: a.range, r: a.size, dmg, bounce: a.bounce || 0, homing: a.homing || 0, hit: new Set(), ...extra };
+		if (extra.side) {
+			s.x += cz * extra.side;
+			s.z -= sx * extra.side;
+		}
 		if (extra.tact) mesh.scale.setScalar(1.3);
 		mesh.position.set(s.x, s.y, s.z);
 		mesh.rotation.y = ang;
 		this.scene.add(mesh);
 		this.shots.push(s);
 	}
-	lob(u, tx, tz, dmg, radius, tact) {
-		const mesh = new THREE.Mesh(shotGeo('lob'), this.mat);
+	keyUp(u, x, z, r, dmg, hit) {
+		for (const o of this.units) {
+			if (!o.alive || o.team === u.team || o.leap || hit.has(o) || Math.hypot(o.x - x, o.z - z) > r + o.r) continue;
+			hit.add(o);
+			this.damage(o, dmg, u);
+		}
+		const mesh = new THREE.Mesh(shotGeo('key'), this.mat);
+		mesh.position.set(x, -1, z);
+		mesh.rotation.y = u.face;
+		this.scene.add(mesh);
+		this.shots.push({ mesh, kind: 'key', x, z, k: 0 });
+		this.ring(x, z, r, '#ff5a7a', 0.25);
+	}
+	zone(u, x, z, { r, life, dmg, color, slow = 0, every = 0.5 }) {
+		if (this.zones.length > 12) this.zones.shift();
+		this.zones.push({ u, team: u.team, x, z, r, life, dmg, color, slow, every, tick: 0.05 });
+	}
+	hurtAround(u, x, z, r, dmg, slow = 0, push = 0) {
+		for (const o of this.units.slice()) {
+			if (!o.alive || o.team === u.team || o.leap) continue;
+			const d = Math.hypot(o.x - x, o.z - z);
+			if (d > r + o.r) continue;
+			if (dmg) this.damage(o, dmg, u, true);
+			if (slow) o.slow = Math.max(o.slow || 0, slow);
+			if (push && !o.prop) {
+				o.px += ((o.x - x) / (d || 1)) * push;
+				o.pz += ((o.z - z) / (d || 1)) * push;
+			}
+		}
+	}
+	mend(u, r, part) {
+		for (const o of this.units) {
+			if (!o.alive || o.prop || o.team !== u.team || Math.hypot(o.x - u.x, o.z - u.z) > r) continue;
+			const n = Math.min(o.max - o.hp, part > 1 ? part : o.max * part);
+			if (n < 1) continue;
+			o.hp += n;
+			if (o === this.me) this.text(o.x, 2.2, o.z, '+' + Math.round(n), '#7dffa8', 17);
+			this.burst(o.x, 0.8, o.z, '#7dffa8', 3, 1.4);
+		}
+	}
+	// Карманное оружие
+	pocket(u, dx, dz, dist = 99) {
+		if (!u.alive || u.wait > 0 || u.leap || this.t < 0 || this.over) return false;
+		const ang = dx || dz ? Math.atan2(dx, dz) : u.face;
+		const sx = Math.sin(ang);
+		const cz = Math.cos(ang);
+		const pw = this.power(u, false);
+		const loud = this.hear(u.x, u.z);
+		u.wait = u.gear.cd;
+		u.reveal = 0.8;
+		switch (u.gear.id) {
+			case 'popper':
+				u.face = ang;
+				this.hurtAround(u, u.x + sx * 1.6, u.z + cz * 1.6, 1.7, 24 * pw, 0, 8);
+				for (const c of ['#ff5a45', '#ffcf3d', '#58d0ea', '#ff7fa5']) this.burst(u.x + sx * 1.6, 0.9, u.z + cz * 1.6, c, 8, 4);
+				audio.sfx('crack', loud);
+				break;
+			case 'spring':
+				this.hop(u, ang, 5, 12 * pw, 1.2);
+				audio.sfx('lob', loud);
+				break;
+			case 'thermos':
+				this.mend(u, 0.1, 0.35);
+				audio.sfx('take', loud);
+				break;
+			case 'metronome':
+				this.addProp('metronome', u.team, u.x, u.z, 30, { owner: u, life: 25, dmg: 46 * pw, r: 0.3, mine: true });
+				audio.sfx('tap', loud);
+				break;
+			case 'sling':
+				u.face = ang;
+				this.shoot(u, 'sling', ang, { speed: 20, range: 10.5, size: 0.3 }, 40 * pw, { pierce: true });
+				audio.sfx('blast', loud);
+				break;
+			case 'fork':
+				this.hurtAround(u, u.x, u.z, 3.6, 14 * pw, 2.5);
+				this.ring(u.x, u.z, 3.6, '#58d0ea', 0.6);
+				this.later.push({ t: 0.12, f: () => this.ring(u.x, u.z, 3, '#ffffff', 0.5) });
+				audio.sfx('cymbal', loud);
+				break;
+			case 'umbrella':
+				u.shield = 4;
+				this.ring(u.x, u.z, 1.3, '#58d0ea', 0.5);
+				audio.sfx('take', loud);
+				break;
+			case 'harmonica':
+				for (let i = 0; i < 12; i++) this.shoot(u, 'stream', ang + i * 0.5236, { speed: 10, range: 5.5, size: 0.24 }, 15 * pw);
+				audio.sfx('stream', loud);
+				break;
+			case 'shaker': {
+				const d = clamp(dist, 1.5, 7);
+				for (const [a, b] of [[0, 0], [-0.32, 0.9], [0.32, 0.9]]) this.lob(u, u.x + Math.sin(ang + a) * d * (b || 1), u.z + Math.cos(ang + a) * d * (b || 1), 23 * pw, 1.15, false, 'shaker');
+				audio.sfx('lob', loud);
+				break;
+			}
+			case 'whistle':
+				u.speed = Math.max(u.speed, 4);
+				for (const o of this.units) if (o.alive && !o.prop && o.team !== u.team) o.reveal = 5;
+				this.ring(u.x, u.z, 7, '#ffe08a', 0.7);
+				audio.sfx('whistle', loud);
+		}
+		return true;
+	}
+	// Прыжок до ближайшей свободной клетки по направлению
+	hop(u, ang, far, dmg = 0, r = 0, time = 0.62) {
+		let tx = u.x, tz = u.z;
+		for (let d = far; d > 0.5; d -= 0.25) {
+			const x = clamp(u.x + Math.sin(ang) * d, -EDGE, EDGE);
+			const z = clamp(u.z + Math.cos(ang) * d, -EDGE, EDGE);
+			if (!this.world.walkable(...toTile(x, z))) continue;
+			tx = x;
+			tz = z;
+			break;
+		}
+		u.leap = { k: 0, x0: u.x, z0: u.z, tx, tz, dmg, r, time };
+	}
+	lob(u, tx, tz, dmg, radius, tact, kind = 'lob', extra = {}) {
+		const mesh = new THREE.Mesh(shotGeo(kind), this.mat);
 		mesh.castShadow = true;
 		this.scene.add(mesh);
 		const d = Math.hypot(tx - u.x, tz - u.z);
-		this.shots.push({ mesh, kind: 'lob', u, team: u.team, x: u.x, z: u.z, x0: u.x, z0: u.z, tx, tz, k: 0, time: 0.42 + d * 0.045, dmg, r: radius, tact });
+		this.shots.push({ mesh, kind: 'lob', u, team: u.team, x: u.x, z: u.z, x0: u.x, z0: u.z, tx, tz, k: 0, time: 0.42 + d * 0.045, dmg, r: radius, tact, col: kind === 'cloud' ? '#e06a80' : kind === 'shaker' ? '#ffd84a' : '#5cf0c8', ...extra });
 	}
 	soloUp(u, dx, dz, dist = 99) {
 		if (!u.alive || u.charge < SOLO_NEED || u.leap || this.t < 0 || this.over) return false;
@@ -253,14 +418,32 @@ export class Game {
 			for (let i = 0; i < s.count; i++) this.later.push({ t: i * 0.06, f: () => u.alive && this.shoot(u, 'bird', ang + (i - 2.5) * 0.42, { speed: 8.5, range: 13, size: 0.3, homing: 5.5 }, s.dmg * pw) });
 			u.speed = Math.max(u.speed, 3);
 		} else if (s.kind === 'leap') {
-			let d = clamp(dist, 1.5, s.range);
-			let tx = u.x, tz = u.z;
-			for (; d > 0.5; d -= 0.25) {
-				tx = clamp(u.x + Math.sin(ang) * d, -EDGE, EDGE);
-				tz = clamp(u.z + Math.cos(ang) * d, -EDGE, EDGE);
-				if (this.world.walkable(...toTile(tx, tz))) break;
+			this.hop(u, ang, clamp(dist, 1.5, s.range), s.dmg * pw, s.radius);
+		} else if (s.kind === 'orbit') u.orbit = { life: 5, tick: 0, dmg: s.dmg * pw, r: s.radius, every: 0.5 };
+		else if (s.kind === 'spin') {
+			u.orbit = { life: 3, tick: 0, dmg: s.dmg * pw, r: s.radius, every: 0.3, spin: true };
+			u.speed = Math.max(u.speed, 3);
+			u.shield = Math.max(u.shield, 3);
+		} else if (s.kind === 'pull') {
+			this.ring(u.x, u.z, s.radius, '#ffe3a1', 0.5);
+			for (const o of this.units.slice()) {
+				const dd = Math.hypot(o.x - u.x, o.z - u.z);
+				if (!o.alive || o.team === u.team || o.leap || dd > s.radius + o.r) continue;
+				this.damage(o, s.dmg * pw, u);
+				if (o.prop || !o.alive) continue;
+				o.slow = 1.8;
+				const k = Math.max(0, dd - 1.4) * 6;
+				o.px += ((u.x - o.x) / (dd || 1)) * k;
+				o.pz += ((u.z - o.z) / (dd || 1)) * k;
 			}
-			u.leap = { k: 0, x0: u.x, z0: u.z, tx, tz, dmg: s.dmg * pw, r: s.radius };
+		} else if (s.kind === 'heal') {
+			this.mend(u, s.radius, 0.55);
+			for (const o of this.units) if (o.alive && !o.prop && o.team === u.team && Math.hypot(o.x - u.x, o.z - u.z) < s.radius) o.shield = Math.max(o.shield, 3);
+			this.ring(u.x, u.z, s.radius, '#7dffa8', 0.6);
+		} else if (s.kind === 'drone') this.zone(u, u.x, u.z, { r: s.radius, life: 6, dmg: s.dmg * pw, color: '#a8324a', slow: 0.7 });
+		else if (s.kind === 'piano') {
+			const d = clamp(dist, 1, s.range);
+			this.dropPiano(u, clamp(u.x + Math.sin(ang) * d, -EDGE, EDGE), clamp(u.z + Math.cos(ang) * d, -EDGE, EDGE), s.radius, s.dmg * pw);
 		} else if (s.kind === 'tower') {
 			let d = clamp(dist, 1, s.range);
 			let tx = u.x, tz = u.z;
@@ -273,6 +456,15 @@ export class Game {
 			this.burst(tx, 0.4, tz, '#5cf0c8', 14);
 		}
 		return true;
+	}
+	dropPiano(u, x, z, r, dmg) {
+		const mesh = new THREE.Mesh(shotGeo('piano'), this.mat);
+		mesh.castShadow = true;
+		mesh.rotation.y = rnd(-0.5, 0.5);
+		mesh.position.set(x, 14, z);
+		this.scene.add(mesh);
+		this.shots.push({ mesh, kind: 'piano', u, x, z, r, dmg, k: 0 });
+		for (let i = 0; i < 3; i++) this.later.push({ t: i * 0.26, f: () => this.ring(x, z, r, '#ff5a45', 0.3) });
 	}
 	blast(src, x, z, r, dmg, { push = 0, slow = 0 } = {}) {
 		for (const o of this.units) {
@@ -297,6 +489,18 @@ export class Game {
 	}
 	damage(o, dmg, src, quiet = false) {
 		if (!o.alive || this.over) return;
+		const hitter = src?.owner || src;
+		if (this.mode === 'hot' && o.def) {
+			// здесь здоровье не тратится: удар передаёт пластинку или притормаживает
+			if (!hitter?.def) return;
+			o.flash = 0.13;
+			o.reveal = Math.max(o.reveal, 0.4);
+			if (hitter.charge !== undefined) hitter.charge = Math.min(SOLO_NEED, hitter.charge + dmg);
+			if (hitter === this.hot && this.hotCool <= 0) this.passHot(o);
+			else o.slow = Math.max(o.slow, 0.45);
+			if (hitter === this.me) audio.sfx('hit', 0.8);
+			return;
+		}
 		if (o.shield > 0) dmg *= 0.5;
 		dmg = Math.max(1, Math.round(dmg));
 		o.hp -= dmg;
@@ -307,7 +511,7 @@ export class Game {
 		if (mine || o === this.me) this.text(o.x, 2, o.z, String(dmg), o === this.me ? '#ff8f80' : '#ffffff', mine ? 19 : 17);
 		if (!quiet) this.burst(o.x, 0.9, o.z, o.prop === 'gift' ? '#ffe08a' : o.def ? o.def.look.main : '#5cf0c8', 5, 2.4);
 		const owner = src?.owner || src;
-		if (owner && owner.charge !== undefined && !o.prop) owner.charge = Math.min(SOLO_NEED, owner.charge + dmg);
+		if (owner && owner.charge !== undefined && (!o.prop || o.prop === 'boss')) owner.charge = Math.min(SOLO_NEED, owner.charge + dmg);
 		if (mine) audio.sfx('hit', 0.8);
 		if (o === this.me) {
 			audio.sfx('hurt', quiet ? 0.4 : 0.9);
@@ -325,6 +529,11 @@ export class Game {
 			this.burst(o.x, 0.6, o.z, o.prop === 'gift' ? '#e33b4b' : '#6b3fc4', 16, 4);
 			audio.sfx('crack', this.hear(o.x, o.z));
 			if (o.prop === 'gift') this.dropVolume(o.x, o.z);
+			if (o.prop === 'boss') {
+				for (const c of ['#e2b13c', '#7b1f3a', '#fff1c9', '#2f9aa8']) this.burst(o.x, 1.5, o.z, c, 26, 7);
+				this.shake = 0.9;
+				this.finish(true);
+			}
 			this.units.splice(this.units.indexOf(o), 1);
 			return;
 		}
@@ -335,17 +544,18 @@ export class Game {
 		audio.sfx('down', Math.max(0.35, this.hear(o.x, o.z)));
 		if (src && src.def) src.kills++;
 		this.onKill(src && src.def ? src : null, o, this.me);
-		if (this.mode === 'solo') {
-			for (let i = 0; i < 1 + Math.ceil(o.vol / 2); i++) this.dropVolume(o.x + rnd(-0.7, 0.7), o.z + rnd(-0.7, 0.7));
+		if (this.ffa) {
+			if (this.mode === 'solo') for (let i = 0; i < 1 + Math.ceil(o.vol / 2); i++) this.dropVolume(o.x + rnd(-0.7, 0.7), o.z + rnd(-0.7, 0.7));
 			const left = this.alive();
 			o.place = left + 1;
 			if (o === this.me) this.finish(false, left + 1);
 			else if (left === 1 && this.me.alive) this.finish(true, 1);
 		} else {
-			o.back = 4;
-			if (this.mode === 'bands') {
+			o.back = this.mode === 'duel' ? 2.5 : 4;
+			if (this.mode === 'boss' && --this.lives <= 0) this.finish(false);
+			if (this.mode === 'bands' || this.mode === 'duel') {
 				this.score[o.team ^ 1]++;
-				if (this.score[o.team ^ 1] >= 10) this.finish(o.team === 1);
+				if (this.score[o.team ^ 1] >= this.goal) this.finish(o.team === 1);
 			}
 		}
 	}
@@ -355,7 +565,7 @@ export class Game {
 	finish(win, place = 0, draw = false) {
 		if (this.over) return;
 		this.over = 0.001;
-		this.result = { win, draw, place, kills: this.me.kills, mode: this.mode, score: this.score.map(Math.floor) };
+		this.result = { win, draw, place, kills: this.me.kills, mode: this.mode, ffa: this.ffa, score: this.score.map(Math.floor) };
 		audio.sfx(win ? 'win' : 'lose');
 	}
 	dropVolume(x, z) {
@@ -422,14 +632,97 @@ export class Game {
 		for (const u of this.units.slice()) u.prop ? this.stepProp(u, dt) : this.stepUnit(u, dt);
 		this.stepShots(dt);
 		this.stepItems(dt);
+		this.stepZones(dt);
 		if (w.tram) this.stepTram(w.tram, dt);
 	}
+	passHot(o) {
+		this.hot = o;
+		this.hotCool = 0.55;
+		this.ring(o.x, o.z, 1.6, '#ff8a2f', 0.4);
+		this.burst(o.x, 1.6, o.z, '#ff8a2f', 10, 3);
+		if (o === this.me) {
+			this.text(o.x, 2.8, o.z, 'Горячо! Отдай!', '#ffb52e', 21);
+			this.shake = Math.max(this.shake, 0.2);
+		}
+		audio.sfx('take', this.hear(o.x, o.z));
+	}
+	stepHot(dt) {
+		this.hotCool = (this.hotCool || 0) - dt;
+		if (!this.hot?.alive) {
+			const live = this.units.filter((u) => u.def && u.alive);
+			this.fuse = 9 + live.length;
+			this.passHot(live[Math.floor(Math.random() * live.length)]);
+		}
+		const was = this.fuse;
+		this.fuse -= dt;
+		if (Math.floor(was * 2) !== Math.floor(this.fuse * 2) && (this.fuse < 4 || Math.floor(was) !== Math.floor(this.fuse))) audio.sfx('tap', this.hear(this.hot.x, this.hot.z) * (this.fuse < 4 ? 1 : 0.5));
+		if (this.fuse <= 0) {
+			const h = this.hot;
+			this.hot = null;
+			this.ring(h.x, h.z, 2.6, '#ff5a2b', 0.5);
+			this.shake = Math.max(this.shake, 0.5 * this.hear(h.x, h.z));
+			audio.sfx('boom', this.hear(h.x, h.z));
+			this.down(h, null);
+		}
+	}
+	stepZones(dt) {
+		for (let i = this.zones.length - 1; i >= 0; i--) {
+			const q = this.zones[i];
+			q.life -= dt;
+			if ((q.tick -= dt) <= 0) {
+				q.tick = q.every;
+				this.hurtAround(q.u, q.x, q.z, q.r, q.dmg, q.slow);
+			}
+			if (q.life <= 0) this.zones.splice(i, 1);
+		}
+	}
+	stepBoss(u, dt) {
+		if (this.t < 0 || this.over) return;
+		const foes = this.units.filter((o) => o.alive && o.def);
+		const near = foes.sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0];
+		if (!near) return;
+		const d = Math.hypot(near.x - u.x, near.z - u.z) || 1;
+		const rage = u.hp < u.max * 0.45;
+		const dir = Math.atan2(near.x - u.x, near.z - u.z);
+		u.face += Math.atan2(Math.sin(dir - u.face), Math.cos(dir - u.face)) * Math.min(1, dt * 3);
+		const v = u.rush > 0 ? 8.5 : d > 3 ? (rage ? 2.1 : 1.5) : 0;
+		if (u.rush > 0) u.rush -= dt;
+		u.x = clamp(u.x + Math.sin(u.face) * v * dt, -EDGE + 1, EDGE - 1);
+		u.z = clamp(u.z + Math.cos(u.face) * v * dt, -EDGE + 1, EDGE - 1);
+		for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.crack(u.x + a, u.z + b, true);
+		if (u.rush > 0) this.hurtAround(u, u.x, u.z, 1.6, 0, 0, 5);
+		if ((u.wait -= dt) > 0) return;
+		const k = u.step++ % 5;
+		u.wait = rage ? 1.9 : 2.7;
+		const pow = 0.7 + this.skill * 0.45;
+		if (k === 0 || k === 3) {
+			const n = rage ? 20 : 14;
+			for (let i = 0; i < n; i++) this.shoot(u, 'stream', (i / n) * 6.283 + u.step * 0.2, { speed: 6.5, range: 11, size: 0.26 }, 22 * pow, { ghosty: true });
+			audio.sfx('stream');
+		} else if (k === 1) {
+			for (const o of foes) for (let i = 0; i < (rage ? 2 : 1); i++) this.lob(u, o.x + rnd(-1, 1) * i, o.z + rnd(-1, 1) * i, 38 * pow, 1.6, false);
+			audio.sfx('lob');
+		} else if (k === 2) {
+			for (let i = 0; i < 16; i++) this.later.push({ t: i * 0.07, f: () => u.alive && this.shoot(u, 'cymbal', u.face + (i - 8) * 0.16, { speed: 8, range: 12, size: 0.36, bounce: 1 }, 20 * pow) });
+			audio.sfx('cymbal');
+		} else {
+			this.ring(u.x, u.z, 2.6, '#ff5a45', 0.6);
+			u.wait = 2.4;
+			this.later.push({ t: 0.65, f: () => (u.rush = 0.7) }, { t: 1.4, f: () => {
+				if (!u.alive) return;
+				this.blast(u, u.x, u.z, 3, 40 * pow, { push: 8 });
+				this.ring(u.x, u.z, 3, '#ffe08a', 0.45);
+				audio.sfx('boom');
+			} });
+		}
+	}
 	rules(dt) {
+		if (this.mode === 'hot') this.stepHot(dt);
 		if (this.mode === 'solo') {
 			const goal = this.t < 24 ? EDGE + 0.6 : Math.max(1.6, EDGE + 0.6 - (this.t - 24) / 4.6);
 			this.safe = goal;
 		}
-		if (this.t > this.nextGift) {
+		if (this.t > this.nextGift && this.mode !== 'hot') {
 			this.nextGift = this.t + 17;
 			this.item('gift', ...this.freeSpot(), 9);
 		}
@@ -446,8 +739,9 @@ export class Game {
 			rec.rotation.z -= dt * (this.holder >= 0 ? 2.4 : 0.6);
 			ring.material.color.set(this.holder === 0 || this.holder === 1 ? TEAM[this.holder] : this.holder === 2 ? '#ffe08a' : '#ffffff');
 		}
-		this.limit = this.mode === 'solo' ? 0 : 150;
+		this.limit = this.ffa ? 0 : this.mode === 'boss' ? 200 : 150;
 		if (this.limit && this.t > this.limit) {
+			if (this.mode === 'boss') return this.finish(false);
 			const [a, b] = this.score.map(Math.floor);
 			this.finish(a > b, 0, a === b);
 		}
@@ -455,8 +749,8 @@ export class Game {
 	stepUnit(u, dt) {
 		const w = this.world;
 		if (!u.alive) {
-			if (this.mode !== 'solo' && !this.over && (u.back -= dt) <= 0) {
-				Object.assign(u, { alive: true, hp: u.max, x: u.home[0], z: u.home[1], ammo: 3, vx: 0, vz: 0, px: 0, pz: 0, shield: 2, calm: 9, leap: null, ai: {} });
+			if (!this.ffa && !this.over && (u.back -= dt) <= 0) {
+				Object.assign(u, { alive: true, hp: u.max, x: u.home[0], z: u.home[1], ammo: 3, vx: 0, vz: 0, px: 0, pz: 0, shield: 2, calm: 9, leap: null, orbit: null, ai: {} });
 				u.model.root.visible = true;
 				this.ring(u.x, u.z, 1.4, TEAM[u.team], 0.5);
 			}
@@ -464,22 +758,39 @@ export class Game {
 		}
 		for (const k of ['reveal', 'flash', 'cool', 'slow', 'speed', 'shield', 'loud']) if (u[k] > 0) u[k] -= dt;
 		u.calm += dt;
+		if (u.wait > 0 && this.t > 0) u.wait -= dt;
+		if (u.orbit) {
+			const q = u.orbit;
+			q.life -= dt;
+			if ((q.tick -= dt) <= 0) {
+				q.tick = q.every;
+				this.hurtAround(u, u.x, u.z, q.r, q.dmg);
+				if (q.spin) this.ring(u.x, u.z, q.r, '#ffe08a', 0.25);
+			}
+			if (q.life <= 0 || this.over) u.orbit = null;
+		}
+		if (u.trail && u.shown && (u.mx || u.mz) && (u.puff = (u.puff || 0) - dt) <= 0) {
+			u.puff = 0.07;
+			this.burst(u.x, 0.15, u.z, u.trail.cols[Math.floor(Math.random() * u.trail.cols.length)], 1, 0.5);
+		}
 		if (u.ammo < 3) u.ammo = Math.min(3, u.ammo + dt / u.def.attack.reload);
 		if (u.calm > 3 && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.14 * dt);
 		if (u.bot && this.t > 0 && !this.over) think(this, u, dt);
 		if (this.t < 0 || this.over) u.mx = u.mz = 0;
 		if (u.leap) {
 			const l = u.leap;
-			l.k = Math.min(1, l.k + dt / 0.62);
+			l.k = Math.min(1, l.k + dt / (l.time || 0.62));
 			u.x = l.x0 + (l.tx - l.x0) * l.k;
 			u.z = l.z0 + (l.tz - l.z0) * l.k;
 			if (l.k >= 1) {
 				u.leap = null;
 				u.vx = u.vz = 0;
-				this.blast(u, u.x, u.z, l.r, l.dmg, { slow: 2, push: 3 });
-				this.ring(u.x, u.z, l.r, '#ffe08a', 0.4);
+				if (l.dmg) {
+					this.blast(u, u.x, u.z, l.r, l.dmg, { slow: 1.6, push: 3 });
+					this.ring(u.x, u.z, l.r, '#ffe08a', 0.4);
+				}
 				this.burst(u.x, 0.2, u.z, '#ffffff', 16, 5);
-				audio.sfx('boom', this.hear(u.x, u.z));
+				audio.sfx(l.dmg ? 'boom' : 'tap', this.hear(u.x, u.z));
 			}
 		} else {
 			const sp = u.def.speed * (u.slow > 0 ? 0.6 : 1) * (u.speed > 0 ? 1.4 : 1);
@@ -490,9 +801,11 @@ export class Game {
 			const f = Math.exp(-6 * dt);
 			u.px *= f;
 			u.pz *= f;
-			u.x += (u.vx + u.px) * dt;
-			u.z += (u.vz + u.pz) * dt;
+			const belt = w.drift(u.x, u.z);
+			u.x += (u.vx + u.px + (belt ? belt[0] * 2.3 : 0)) * dt;
+			u.z += (u.vz + u.pz + (belt ? belt[1] * 2.3 : 0)) * dt;
 			this.collide(u);
+			this.special(u);
 			if ((u.mx || u.mz) && u.cool <= 0) u.face = Math.atan2(u.mx, u.mz);
 		}
 		if (this.mode === 'solo' && this.t > 24 && Math.max(Math.abs(u.x), Math.abs(u.z)) > this.safe) {
@@ -501,6 +814,30 @@ export class Game {
 				u.hush = 0;
 				this.damage(u, u.max * 0.045 + this.t * 0.03, null, true);
 			}
+		}
+	}
+	special(u) {
+		const [c, r] = toTile(u.x, u.z);
+		const k = this.world.grid[r]?.[c];
+		if (k !== 'o' && k !== 'O') {
+			u.off = true;
+			return;
+		}
+		const [x, z] = toWorld(c, r);
+		if (!u.off || this.t < 0 || Math.hypot(u.x - x, u.z - z) > 0.42) return;
+		u.off = false;
+		if (k === 'o') {
+			this.hop(u, u.mx || u.mz ? Math.atan2(u.mx, u.mz) : u.face, 5.5, 0, 0, 0.7);
+			this.world.bounce(x, z);
+			audio.sfx('lob', this.hear(x, z));
+		} else {
+			this.burst(x, 0.4, z, '#ffcf3d', 12, 3);
+			u.x = -x;
+			u.z = -z;
+			u.reveal = 0.5;
+			if (u === this.me) this.cam.set(clamp(u.x, -9.5, 9.5), 0, clamp(u.z, -10.5, 9.5));
+			this.ring(u.x, u.z, 1.3, '#ffcf3d', 0.4);
+			audio.sfx('take', this.hear(u.x, u.z) * 0.7);
 		}
 	}
 	collide(u) {
@@ -546,7 +883,26 @@ export class Game {
 			u.mesh.scale.y = 1 + Math.sin(u.t * 3 + u.x) * 0.04;
 			return;
 		}
+		if (u.prop === 'boss') {
+			this.stepBoss(u, dt);
+			u.mesh.position.set(u.x, 0.12 + Math.sin(u.t * 2.4) * 0.12, u.z);
+			u.mesh.rotation.set(Math.sin(u.t * 1.7) * 0.03, u.face, Math.sin(u.t * 2.1) * 0.04);
+			const b = 1 + (u.wait < 0.35 ? 0.06 : 0);
+			u.mesh.scale.set(b, 1 / b, b);
+			return;
+		}
 		u.life -= dt;
+		if (u.mine) {
+			u.mesh.rotation.z = Math.sin(u.t * 6) * 0.12;
+			const foe = u.t > 0.7 && this.units.some((o) => o.alive && o.def && !o.leap && o.team !== u.team && Math.hypot(o.x - u.x, o.z - u.z) < 1.25);
+			if (foe) {
+				this.blast(u, u.x, u.z, 1.8, u.dmg, { slow: 1 });
+				this.ring(u.x, u.z, 1.8, '#ff8a3d', 0.4);
+				audio.sfx('boom', this.hear(u.x, u.z));
+			}
+			if (foe || u.life <= 0) this.down(u, null);
+			return;
+		}
 		u.pulse = (u.pulse ?? 0.5) - dt;
 		const s = 1 + Math.max(0, u.pulse - 0.75) * 0.7;
 		u.mesh.scale.set(s, s, s);
@@ -562,7 +918,26 @@ export class Game {
 		for (let i = this.shots.length - 1; i >= 0; i--) {
 			const s = this.shots[i];
 			let dead = false;
-			if (s.kind === 'lob') {
+			if (s.kind === 'key') {
+				s.k += dt / 0.42;
+				s.mesh.position.y = -1 + Math.sin(Math.min(1, s.k) * Math.PI) * 1.05;
+				dead = s.k >= 1;
+			} else if (s.kind === 'piano') {
+				s.k += dt / 0.85;
+				const y = 14 * (1 - s.k * s.k);
+				s.mesh.position.y = Math.max(0, y);
+				if (s.k >= 1 && !s.done) {
+					s.done = true;
+					this.blast(s.u, s.x, s.z, s.r, s.dmg, { push: 6, slow: 1.5 });
+					this.ring(s.x, s.z, s.r, '#ffe08a', 0.5);
+					this.burst(s.x, 0.4, s.z, '#17191f', 16, 6);
+					this.burst(s.x, 0.4, s.z, '#ffffff', 14, 6);
+					audio.sfx('boom', this.hear(s.x, s.z));
+					audio.sfx('solo', this.hear(s.x, s.z) * 0.6);
+				}
+				if (s.k >= 1) s.mesh.scale.setScalar(Math.max(0.01, 1 - (s.k - 1) * 1.6));
+				dead = s.k > 1.6;
+			} else if (s.x0 !== undefined) {
 				s.k += dt / s.time;
 				const k = Math.min(1, s.k);
 				s.x = s.x0 + (s.tx - s.x0) * k;
@@ -573,8 +948,9 @@ export class Game {
 				if (k >= 1) {
 					dead = true;
 					this.blast(s.u, s.x, s.z, s.r, s.dmg);
-					this.ring(s.x, s.z, s.r, '#5cf0c8', 0.35);
-					this.burst(s.x, 0.3, s.z, '#5cf0c8', 12, 3.6);
+					if (s.zone) this.zone(s.u, s.x, s.z, s.zone);
+					this.ring(s.x, s.z, s.r, s.col, 0.35);
+					this.burst(s.x, 0.3, s.z, s.col, 12, 3.6);
 					audio.sfx('boom', this.hear(s.x, s.z) * 0.8);
 				}
 			} else {
@@ -599,6 +975,12 @@ export class Game {
 						s.vz = Math.cos(a) * v;
 					}
 				}
+				if (s.back === 2) {
+					const d = Math.hypot(s.u.x - s.x, s.u.z - s.z) || 1;
+					s.vx = ((s.u.x - s.x) / d) * 12.5;
+					s.vz = ((s.u.z - s.z) / d) * 12.5;
+					if (d < 0.6 || !s.u.alive) dead = true;
+				}
 				const v = Math.hypot(s.vx, s.vz);
 				const n = Math.ceil((v * dt) / 0.16);
 				for (let q = 0; q < n && !dead; q++) {
@@ -610,7 +992,14 @@ export class Game {
 					if (s.ghost) {
 						for (const e of [-1, 0, 1]) this.crack(s.x + (s.vz / v) * e, s.z - (s.vx / v) * e, true);
 						if (Math.max(Math.abs(s.x), Math.abs(s.z)) > EDGE + 0.6) dead = true;
-					} else if (this.world.blocks(s.x, s.z)) {
+					} else if (s.back !== 2 && !s.ghosty && this.world.blocks(s.x, s.z)) {
+						if (s.back) {
+							s.back = 2;
+							s.hit.clear();
+							s.x = ox;
+							s.z = oz;
+							break;
+						}
 						if (s.bounce-- > 0) {
 							const bx = this.world.blocks(s.x, oz);
 							const bz = this.world.blocks(ox, s.z);
@@ -629,6 +1018,8 @@ export class Game {
 						if ((o.x - s.x) ** 2 + (o.z - s.z) ** 2 > (o.r + s.r) ** 2) continue;
 						s.hit.add(o);
 						this.damage(o, s.dmg, s.u);
+						if (s.heal) this.mend(s.u, 4.5, Math.max(2, s.dmg * 0.4));
+						if (s.pierce) continue;
 						if (!s.ghost) {
 							dead = true;
 							break;
@@ -636,13 +1027,21 @@ export class Game {
 						o.px = (o.px || 0) + s.vx * 0.35;
 						o.pz = (o.pz || 0) + s.vz * 0.35;
 					}
-					if (s.left <= 0) dead = true;
+					if (s.left <= 0) {
+						if (s.back === 1) {
+							s.back = 2;
+							s.hit.clear();
+							break;
+						}
+						if (s.back !== 2) dead = true;
+					}
 				}
 				s.mesh.position.set(s.x, s.y, s.z);
-				if (s.kind === 'cymbal') {
+				if (s.kind === 'boomer') s.mesh.rotation.set(0.25, s.mesh.rotation.y + dt * 16, 0);
+				else if (s.kind === 'cymbal') {
 					s.mesh.rotation.y += dt * 20;
 					s.mesh.rotation.x = 0.18;
-				} else if (s.kind === 'stream') {
+				} else if (s.kind === 'stream' || s.kind === 'harp') {
 					s.mesh.rotation.y = 0;
 					s.mesh.position.y = s.y + Math.sin(s.left * 5) * 0.12;
 				} else s.mesh.rotation.y = Math.atan2(s.vx, s.vz);
@@ -724,9 +1123,9 @@ export class Game {
 		const bar = (w, l) => new THREE.PlaneGeometry(w, l).translate(0, -l / 2, 0);
 		const disc = (r) => new THREE.CircleGeometry(r, 32);
 		const fan = (r, s) => new THREE.CircleGeometry(r, 20, -HALF - s / 2, s);
-		const shape = { wave: () => fan(a.range + 0.3, a.spread + 0.25), lob: () => disc(a.size) }[a.kind] || (() => bar(Math.max(0.5, a.size * 2 + a.spread * 3), Math.min(a.range, 9.5)));
+		const shape = { wave: () => fan(a.range + 0.3, a.spread + 0.25), lob: () => disc(a.size), cloud: () => disc(a.size), harp: () => fan(a.range, a.spread + 0.12) }[a.kind] || (() => bar(Math.max(0.5, a.size * 2 + a.spread * 3), Math.min(a.range, 9.5)));
 		const s = u.def.solo;
-		const sshape = { shock: () => disc(s.radius), fanfare: () => bar(2.6, s.range), ring: () => disc(3), flock: () => disc(3.4), leap: () => disc(s.radius), tower: () => disc(s.radius) }[s.kind];
+		const sshape = { shock: () => disc(s.radius), fanfare: () => bar(2.6, s.range), ring: () => disc(3), flock: () => disc(3.4), leap: () => disc(s.radius), tower: () => disc(s.radius) }[s.kind] || (() => disc(s.radius));
 		this.aimA = flat(shape());
 		this.aimS = flat(sshape());
 		this.aimS.material.color.set('#ffe08a');
@@ -750,7 +1149,7 @@ export class Game {
 		for (const o of this.units) {
 			if (!o.alive || o.team === this.me.team || !this.seen(o, this.me.team)) continue;
 			const d = Math.hypot(o.x - this.me.x, o.z - this.me.z);
-			const score = d + (o.prop === 'gift' ? 5 : 0);
+			const score = d - o.r + (o.prop === 'gift' ? 5 : 0);
 			if (d < range + 1.5 && score < bs) {
 				bs = score;
 				best = o;
@@ -766,8 +1165,9 @@ export class Game {
 		if (inp.held && !inp.touch && u.ammo >= 1 && u.cool <= 0) inp.fire.push({ kind: 'attack', mouse: true });
 		for (const f of inp.fire.splice(0)) {
 			const solo = f.kind === 'solo';
+			const gear = f.kind === 'gear';
 			const s = u.def.solo;
-			const range = solo ? s.range || s.radius || 8 : u.def.attack.range;
+			const range = gear ? u.gear.reach || 4 : solo ? s.range || s.radius || 8 : u.def.attack.range;
 			let dx = 0, dz = 0, d = range * 0.8;
 			if (f.mouse) {
 				const m = this.mouseDir();
@@ -788,7 +1188,8 @@ export class Game {
 					dz = Math.cos(u.face);
 				}
 			}
-			const ok = solo ? this.soloUp(u, dx, dz, d) : this.attack(u, dx, dz, d);
+			if (gear && u.gear.id === 'spring' && !f.mouse && (u.mx || u.mz)) [dx, dz] = [u.mx, u.mz];
+			const ok = gear ? this.pocket(u, dx, dz, d) : solo ? this.soloUp(u, dx, dz, d) : this.attack(u, dx, dz, d);
 			if (!ok && u.alive && !f.mouse && this.t > 0) audio.sfx('no');
 		}
 		// прицел
@@ -798,7 +1199,7 @@ export class Game {
 			const a = Math.atan2(x, z);
 			const disc = m.geometry.type === 'CircleGeometry' && m.geometry.parameters.thetaLength > 6;
 			const s = u.def.solo;
-			const far = m === this.aimA ? u.def.attack.kind === 'lob' : s.kind === 'leap' || s.kind === 'tower';
+			const far = m === this.aimA ? ['lob', 'cloud'].includes(u.def.attack.kind) : ['leap', 'tower', 'piano'].includes(s.kind);
 			const r = m === this.aimA ? u.def.attack.range : s.range || 0;
 			const q = disc && far ? clamp(d, 1, r) : 0;
 			m.position.x = u.x + Math.sin(a) * q;
@@ -864,7 +1265,7 @@ export class Game {
 			d = Math.atan2(Math.sin(d), Math.cos(d));
 			root.rotation.y += d * Math.min(1, dt * 16);
 			u.model.tick(dt, this.t > 0 && (u.mx || u.mz) && !this.over ? 1 : 0, phase);
-			u.model.mat.emissive.set(u.flash > 0 ? '#a8a29a' : u.loud > 0 ? '#5a1500' : u.shield > 0 ? '#0c4058' : '#000000');
+			u.model.mat.emissive.set(u.flash > 0 ? '#a8a29a' : u.loud > 0 ? '#5a1500' : u.shield > 0 ? '#0c4058' : u.slow > 0 ? '#1d2c66' : '#000000');
 		}
 		if (this.over && this.result.win && me.alive) me.model.root.rotation.y += dt * 5;
 		for (let i = 0; i < this.bits.length; i++) {
@@ -908,6 +1309,43 @@ export class Game {
 			place(this.hush[3], s + l / 2, 0, l, s * 2);
 			audio.setSilence(on && me.alive && Math.max(Math.abs(me.x), Math.abs(me.z)) > s);
 		}
+		for (let i = 0; i < this.zoneMesh.length; i++) {
+			const m = this.zoneMesh[i];
+			const q = this.zones[i];
+			m.visible = !!q;
+			if (!q) continue;
+			const s = q.r * (1 + Math.sin(this.t * 6 + i) * 0.03) * Math.min(1, q.life * 3);
+			m.position.set(q.x, 0.05 + i * 0.002, q.z);
+			m.scale.set(s, s, 1);
+			m.material.color.set(q.color);
+		}
+		if (this.hotMesh) {
+			const h = this.hot;
+			this.hotMesh.visible = !!h && !this.over;
+			if (h) {
+				this.hotMesh.position.set(h.x, h.model.height + 1.05 + Math.sin(this.t * 7) * 0.08, h.z);
+				this.hotMesh.rotation.y += dt * (this.fuse < 4 ? 14 : 5);
+				this.hotMesh.scale.setScalar(this.fuse < 4 ? 1.25 + Math.sin(this.t * 22) * 0.2 : 1.1);
+			}
+		}
+		this.orbiters ||= [];
+		let used = 0;
+		for (const u of this.units) {
+			if (!u.orbit || !u.alive || !u.shown) continue;
+			if (u.orbit.spin) u.model.root.rotation.y = this.t * 22;
+			for (let i = 0; i < 5; i++) {
+				const m = (this.orbiters[used] ||= this.addMesh('boomer'));
+				m.geometry = shotGeo(u.orbit.spin ? 'spoons' : 'boomer');
+				used++;
+				const a = this.t * (u.orbit.spin ? 13 : 4.4) + i * 1.257;
+				const r = u.orbit.r * 0.78;
+				m.visible = true;
+				m.position.set(u.x + Math.sin(a) * r, 0.85, u.z + Math.cos(a) * r);
+				m.rotation.set(0, u.orbit.spin ? a : this.t * 12, 0);
+			}
+		}
+		for (let i = used; i < this.orbiters.length; i++) this.orbiters[i].visible = false;
+		this.world.tickBelts(dt);
 		this.world.tickHide(dt, me.alive ? me.x : 99, me.z);
 
 		// камера
@@ -949,15 +1387,19 @@ export class Game {
 		for (const u of this.units) {
 			if (!u.alive || u.prop === 'gift' ? u.hp >= u.max || !u.alive : !u.prop && !u.shown) continue;
 			const [x, y] = this.project(u.x, (u.prop ? 1.5 : u.model.height + 0.5) + (u.leap ? Math.sin(u.leap.k * Math.PI) * 3 : 0), u.z);
+			if (u.prop === 'boss' || u.mine) continue;
 			const W = u.prop ? 40 : 62;
 			const mine = u.team === me.team;
 			const col = u === me ? '#5fe08a' : mine ? TEAM[0] : u.prop === 'gift' ? '#ffcf3d' : TEAM[1];
-			g.fillStyle = '#17191f';
-			g.fillRect(x - W / 2 - 2, y - 7, W + 4, 12);
-			g.fillStyle = '#4b4f5a';
-			g.fillRect(x - W / 2, y - 5, W, 8);
-			g.fillStyle = col;
-			g.fillRect(x - W / 2, y - 5, (W * Math.max(0, u.hp)) / u.max, 8);
+			const hot = this.mode === 'hot';
+			if (!hot || u === this.hot) {
+				g.fillStyle = '#17191f';
+				g.fillRect(x - W / 2 - 2, y - 7, W + 4, 12);
+				g.fillStyle = '#4b4f5a';
+				g.fillRect(x - W / 2, y - 5, W, 8);
+				g.fillStyle = hot ? '#ff8a2f' : col;
+				g.fillRect(x - W / 2, y - 5, W * clamp(hot ? this.fuse / 12 : u.hp / u.max, 0, 1), 8);
+			}
 			if (u.prop) continue;
 			label(u.name, x, y - 12, 12, u.gold ? '#ffd45c' : '#ffffff', 3);
 			if (u.vol) label('×' + u.vol, x + W / 2 + 15, y + 4, 13, '#ff8f70', 3);
@@ -1014,8 +1456,8 @@ export class Game {
 			label('Тарарам!', this.w / 2, this.h * 0.36, big, '#ffcf3d', 9);
 			g.globalAlpha = 1;
 		}
-		if (this.over) label(this.result.win ? 'Победа!' : this.result.draw ? 'Ничья' : this.mode === 'solo' ? `Место ${this.result.place}` : 'Поражение', this.w / 2, this.h * 0.36, big, this.result.win ? '#ffcf3d' : '#ffffff', 9);
-		else if (!me.alive && this.mode !== 'solo') label(`Выход через ${Math.ceil(me.back)}`, this.w / 2, this.h * 0.36, big * 0.5, '#ffffff', 7);
+		if (this.over) label(this.result.win ? 'Победа!' : this.result.draw ? 'Ничья' : this.ffa ? `Место ${this.result.place}` : 'Поражение', this.w / 2, this.h * 0.36, big, this.result.win ? '#ffcf3d' : '#ffffff', 9);
+		else if (!me.alive && !this.ffa) label(`Выход через ${Math.ceil(me.back)}`, this.w / 2, this.h * 0.36, big * 0.5, '#ffffff', 7);
 	}
 	dispose() {
 		audio.setSilence(false);
@@ -1023,6 +1465,7 @@ export class Game {
 		this.world.dispose();
 		this.bitMesh.dispose();
 		for (const q of this.rings) q.m.material.dispose();
+		for (const q of this.zoneMesh) q.material.dispose();
 		this.light.sun.shadow.map?.dispose();
 		this.light.sun.dispose();
 		this.mat.dispose();

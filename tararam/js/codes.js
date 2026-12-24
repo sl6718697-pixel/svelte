@@ -28,7 +28,7 @@ export async function redeem(text) {
 	} catch {
 		return { error: 'Браузер не смог проверить код. Открой игру по https.' };
 	}
-	if (!ok) return { error: 'Код не подходит к этому игроку. Проверь ID в сообщении к донату.' };
+	if (!ok) return { error: 'Код не подходит к этому игроку. Проверь, тот ли ID был в письме.' };
 	save.used.push(nonce);
 	store();
 	return { pack: grantPack(pack.id) };

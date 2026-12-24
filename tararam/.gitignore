@@ -1,1 +1,14 @@
+# секреты и личные данные владельца: в репозиторий не попадают
 kassa.html
+owner.json
+*.jks
+*.keystore
+keystore.properties
+# сборка
+node_modules
+dist
+android/.gradle
+android/build
+android/app/build
+android/app/src/*/assets
+android/local.properties

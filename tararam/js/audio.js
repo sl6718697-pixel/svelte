@@ -165,6 +165,30 @@ export function sfx(name, vol = 1) {
 		case 'whistle':
 			for (let i = 0; i < 3; i++) tone(t + i * 0.085, chordNote(i + 1) + 24, 0.09, 'sine', 0.24 * v, b, { slide: 3 });
 			break;
+		case 'boomer':
+			for (let i = 0; i < 5; i++) hiss(t + i * 0.045, 0.06, 6400 + i * 500, 0.24 * v, b, 'highpass');
+			tone(t, 57, 0.1, 'triangle', 0.4 * v, b, { slide: -8 });
+			break;
+		case 'pluck':
+			tone(t, chordNote(0) - 12, 0.5, 'sawtooth', 0.4 * v, b, { cut: 900 });
+			tone(t, chordNote(0), 0.22, 'triangle', 0.3 * v, b);
+			break;
+		case 'spoons':
+			for (let i = 0; i < 4; i++) {
+				tone(t + i * 0.08, 88 + (i % 2) * 5, 0.05, 'square', 0.16 * v, b, { slide: -12, cut: 3400 });
+				hiss(t + i * 0.08, 0.03, 3000, 0.3 * v, b);
+			}
+			break;
+		case 'harp':
+			for (let i = 0; i < 4; i++) tone(t + i * 0.035, chordNote(i) + 12, 0.4, 'triangle', 0.24 * v, b);
+			break;
+		case 'cloud':
+			tone(t, chordNote(0) - 12, 0.6, 'sawtooth', 0.2 * v, b, { cut: 700, att: 0.06, vib: 10 });
+			tone(t, chordNote(1), 0.5, 'sawtooth', 0.14 * v, b, { cut: 1100, att: 0.06 });
+			break;
+		case 'keys':
+			[0, 2, 4, 5, 7].forEach((k, i) => tone(t + i * 0.09, 74 + k, 0.24, 'triangle', 0.32 * v, b));
+			break;
 		case 'lob':
 			tone(t, 60, 0.13, 'sawtooth', 0.22 * v, b, { slide: 14, cut: 1800 });
 			tone(t + 0.13, 72, 0.11, 'sawtooth', 0.2 * v, b, { slide: -16, cut: 1800 });

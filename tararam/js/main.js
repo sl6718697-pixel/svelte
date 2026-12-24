@@ -6,7 +6,7 @@ import { recordTexture } from './world.js';
 import { Game, SOLO_NEED } from './game.js';
 import { makeInput } from './input.js';
 import * as audio from './audio.js';
-import { initUi, results, goHome, confirmQuit, close } from './ui.js';
+import { initUi, results, goHome, confirmQuit, close, gearIcon } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, powerPreference: 'high-performance' });
@@ -168,7 +168,7 @@ let input = null;
 const match = $('#match');
 const TIPS = {
 	touch: 'Левый палец бежит, правый тянет прицел. Тап справа бьёт ближайшего. Бей, когда кольцо вспыхнет: +25% урона.',
-	mouse: 'WASD бегать, левая кнопка мыши бьёт, пробел запускает соло. Бей, когда кольцо вспыхнет: +25% урона.'
+	mouse: 'WASD бегать, левая кнопка мыши бьёт, пробел запускает соло, Q карманное оружие. Бей, когда кольцо вспыхнет: +25% урона.'
 };
 const app = {
 	show: menu.show,
@@ -180,13 +180,14 @@ const app = {
 		$('#ui').hidden = true;
 		match.hidden = false;
 		const own = save.heroes[save.hero];
-		input = makeInput($('#touch'), { move: $('#st-move'), attack: $('#st-attack'), solo: $('#st-solo') });
+		input = makeInput($('#touch'), { move: $('#st-move'), attack: $('#st-attack'), solo: $('#st-solo'), gear: $('#st-gear') });
+		$('#st-gear i').innerHTML = gearIcon(save.gear);
 		match.classList.toggle('coarse', input.touch);
 		$('#feed').innerHTML = '';
 		game = new Game({
 			renderer, hud: $('#hud'), input,
 			map: MAPS.find((m) => m.id === save.map), mode: save.mode,
-			hero: save.hero, skin: own.skin, level: own.lv, name: save.name, gold: save.double, claps: save.claps,
+			hero: save.hero, skin: own.skin, level: own.lv, name: save.name, gold: save.double, claps: save.claps, gear: save.gear, trail: save.trail,
 			onEnd: finish,
 			onKill: feed
 		});
@@ -209,12 +210,16 @@ function stop() {
 }
 function finish(r) {
 	let claps, notes;
-	if (r.mode === 'solo') {
+	if (r.ffa) {
 		claps = [14, 10, 8, 5, 3, 1, -2, -3][r.place - 1];
 		notes = [70, 52, 42, 34, 28, 22, 18, 15][r.place - 1];
 	} else {
 		claps = r.win ? 11 : r.draw ? 4 : -3;
-		notes = r.win ? 60 : r.draw ? 35 : 24;
+		notes = r.win ? (r.mode === 'boss' ? 90 : 60) : r.draw ? 35 : 24;
+		if (r.mode === 'duel') {
+			claps = r.win ? 8 : r.draw ? 2 : -3;
+			notes -= 15;
+		}
 	}
 	notes += r.kills * 4;
 	if (save.double) notes *= 2;
@@ -234,7 +239,11 @@ function finish(r) {
 }
 function feed(a, b, me) {
 	const p = document.createElement('p');
-	p.textContent = a ? `${a.name} выбивает ${b.name}` : `${b.name} выбывает`;
+	p.textContent = a ? b.name : `${b.name} выбывает`;
+	if (a) {
+		p.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24"><path d="m12 1 3 7 8-3-4 7 4 7-8-3-3 7-3-7-8 3 4-7-4-7 8 3Z"/></svg>');
+		p.prepend(a.name);
+	}
 	if (a === me || b === me) p.className = 'me';
 	const f = $('#feed');
 	f.append(p);
@@ -246,7 +255,9 @@ function hud() {
 	const g = game;
 	const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 	let s;
-	if (g.mode === 'solo') s = `<span>Осталось: ${g.alive()}</span><span>${g.t < 24 ? `Тишина через ${Math.ceil(24 - Math.max(0, g.t))}` : 'Тишина наступает'}</span>`;
+	if (g.mode === 'hot') s = `<span>Осталось: ${g.alive()}</span><span class="${g.hot === g.me ? 't1' : ''}">${g.hot === g.me ? 'Отдай пластинку!' : 'Держись подальше'} ${Math.max(0, Math.ceil(g.fuse || 0))}</span>`;
+	else if (g.mode === 'boss') s = `<span class="meter b wide"><u style="width:${Math.max(0, (g.boss.hp / g.boss.max) * 100).toFixed(1)}%"></u><b>Оркестрион</b></span><span>Попытки: ${g.lives}</span><span>${time(Math.max(0, 200 - Math.max(0, g.t)))}</span>`;
+	else if (g.mode === 'solo') s = `<span>Осталось: ${g.alive()}</span><span>${g.t < 24 ? `Тишина через ${Math.ceil(24 - Math.max(0, g.t))}` : 'Тишина наступает'}</span>`;
 	else {
 		const left = time(Math.max(0, 150 - Math.max(0, g.t)));
 		const [a, b] = g.score.map(Math.floor);
@@ -257,6 +268,10 @@ function hud() {
 	const el = $('#st-solo');
 	el.style.setProperty('--k', k.toFixed(2));
 	el.classList.toggle('ready', k >= 1);
+	const q = 1 - Math.max(0, g.me.wait) / g.me.gear.cd;
+	const ge = $('#st-gear');
+	ge.style.setProperty('--k', q.toFixed(2));
+	ge.classList.toggle('ready', q >= 1);
 	match.classList.toggle('coarse', input.touch);
 }
 

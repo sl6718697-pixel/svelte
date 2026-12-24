@@ -23,6 +23,11 @@ export function makeInput(el, sticks) {
 	};
 	const down = (e) => {
 		if (e.pointerType === 'mouse') {
+			const b = e.target.closest?.('.gear-btn,.solo-btn');
+			if (b) {
+				st.fire.push({ kind: b.classList.contains('gear-btn') ? 'gear' : 'solo', dir: null });
+				return;
+			}
 			st.touch = false;
 			st.mouse = { x: e.clientX, y: e.clientY };
 			if (e.button === 0) {
@@ -34,13 +39,13 @@ export function makeInput(el, sticks) {
 		}
 		e.preventDefault();
 		st.touch = true;
-		const role = e.target.closest?.('.solo-btn') ? 'solo' : e.clientX < innerWidth * 0.45 ? 'move' : 'attack';
+		const role = e.target.closest?.('.gear-btn') ? 'gear' : e.target.closest?.('.solo-btn') ? 'solo' : e.clientX < innerWidth * 0.45 ? 'move' : 'attack';
 		for (const t of touches.values()) if (t.role === role) return;
 		const s = sticks[role];
 		const b = s.getBoundingClientRect();
 		let ox = e.clientX;
 		let oy = e.clientY;
-		if (role === 'solo') {
+		if (role === 'solo' || role === 'gear') {
 			ox = b.left + b.width / 2;
 			oy = b.top + b.height / 2;
 		} else place(s, ox, oy);
@@ -106,6 +111,7 @@ export function makeInput(el, sticks) {
 		if (e.repeat) return;
 		keys.add(e.code);
 		if (e.code === 'Space' || e.code === 'KeyE') st.fire.push({ kind: 'solo', mouse: !!st.mouse });
+		if (e.code === 'KeyQ' || e.code === 'ShiftLeft' || e.code === 'KeyR') st.fire.push({ kind: 'gear', mouse: !!st.mouse });
 		if (e.code === 'KeyF') st.fire.push({ kind: 'attack', dir: null });
 		axes();
 	};
@@ -119,7 +125,7 @@ export function makeInput(el, sticks) {
 		st.move = { x: 0, y: 0 };
 	};
 	const menu = (e) => e.preventDefault();
-	const on = [[el, 'pointerdown', down], [window, 'pointermove', moveTo], [window, 'pointerup', up], [window, 'pointercancel', up], [window, 'keydown', kd], [window, 'keyup', ku], [window, 'blur', blur], [el, 'contextmenu', menu]];
+	const on = [[el, 'pointerdown', down], [sticks.solo, 'pointerdown', down], [sticks.gear, 'pointerdown', down], [window, 'pointermove', moveTo], [window, 'pointerup', up], [window, 'pointercancel', up], [window, 'keydown', kd], [window, 'keyup', ku], [window, 'blur', blur], [el, 'contextmenu', menu]];
 	for (const [t, n, f] of on) t.addEventListener(n, f, { passive: false });
 	st.dispose = () => {
 		for (const [t, n, f] of on) t.removeEventListener(n, f);

@@ -32,9 +32,10 @@ svg.ic{width:1.15em;height:1.15em;flex:none;display:block}
 .ticket .what span{color:var(--dim)}
 .ticket .go{background:var(--red);color:#fff;font-size:clamp(20px,5.6vw,28px);padding:0 clamp(20px,6vw,40px);min-height:74px;border-radius:0 14px 14px 0;border-left:3px dashed rgba(255,255,255,.75);-webkit-mask:radial-gradient(circle 9px at 0 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 9px at 0 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 9px at 0 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 9px at 0 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
 .ticket button:active{filter:brightness(.92)}
-nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--ink);padding:6px calc(8px + var(--sr)) calc(6px + var(--sb)) calc(8px + var(--sl))}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--ink);padding:6px calc(8px + var(--sr)) calc(6px + var(--sb)) calc(8px + var(--sl))}
 nav button{position:relative;background:none;color:#c9c5b8;display:grid;justify-items:center;gap:2px;padding:7px 0 5px;border-radius:12px;font-weight:700;font-size:14px;min-height:52px}
 nav button svg{width:24px;height:24px}
+@media (max-width:420px){nav button{font-size:13px}}
 nav button[aria-current=true]{background:var(--paper);color:var(--ink)}
 nav em{position:absolute;top:2px;left:calc(50% + 8px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font:800 13px/20px "Sofia Sans Semi Condensed",sans-serif}
 
@@ -86,6 +87,7 @@ nav em{position:absolute;top:2px;left:calc(50% + 8px);min-width:20px;height:20px
 .panel{background:var(--card);border-radius:16px;padding:14px;margin-top:12px;display:grid;gap:8px}
 .panel p b,.panel .id{color:var(--ink)}
 .id{font:800 22px/1 ui-monospace,Menlo,Consolas,monospace;user-select:text;-webkit-user-select:text}
+.mail{font-weight:800;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 label{display:grid;gap:5px;font-weight:700}
 input{width:100%;height:46px;border:2px solid #d9c78f;border-radius:12px;background:#fff;padding:0 12px;font-size:17px;user-select:text;-webkit-user-select:text}
 
@@ -114,6 +116,8 @@ input{width:100%;height:46px;border:2px solid #d9c78f;border-radius:12px;backgro
 #feed{position:absolute;top:calc(56px + var(--st));right:calc(12px + var(--sr));display:grid;gap:5px;justify-items:end;pointer-events:none;color:#fff;font-weight:700;font-size:15px}
 #feed p{background:rgba(23,25,31,.82);border-radius:9px;padding:4px 10px}
 #feed .me{background:var(--red)}
+#feed svg{width:15px;height:15px;margin:0 6px -2px;fill:var(--gold)}
+.coarse #feed{right:auto;left:calc(10px + var(--sl));top:calc(62px + var(--st));justify-items:start}
 #quit{position:absolute;top:calc(8px + var(--st));left:calc(10px + var(--sl));width:44px;height:44px;border-radius:12px;background:var(--ink);color:#fff;display:grid;place-items:center}
 .stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.45);display:none;place-items:center;pointer-events:none}
 .stick i{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.75)}
@@ -126,11 +130,27 @@ input{width:100%;height:46px;border:2px solid #d9c78f;border-radius:12px;backgro
 .stick.solo-btn i{width:66px;height:66px;background:#3a3d47;color:#a9abb3;font:400 14px/66px "Dela Gothic One",sans-serif;text-align:center}
 .stick.solo-btn.ready i{background:var(--gold);color:var(--ink)}
 #match:not(.coarse) .stick.solo-btn{left:calc(100% - 66px);top:calc(100% - 66px)}
+.stick.gear-btn{--k:0;display:grid;pointer-events:auto;touch-action:none;width:68px;height:68px;margin:-34px 0 0 -34px;left:calc(100% - 174px - var(--sr));top:calc(100% - 178px - var(--sb));border:0;background:conic-gradient(#8ee0c9 calc(var(--k)*1turn),rgba(23,25,31,.72) 0)}
+.stick.gear-btn i{width:54px;height:54px;background:#3a3d47;color:#a9abb3;display:grid;place-items:center}
+.stick.gear-btn i svg{width:30px;height:30px}
+.stick.gear-btn.ready i{background:#8ee0c9;color:var(--ink)}
+#match:not(.coarse) .stick.gear-btn{left:calc(100% - 152px);top:calc(100% - 58px);cursor:pointer}
+#top .meter.wide{width:min(34vw,300px)}
+.gear{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.gear .card>svg{width:42px;height:42px;color:var(--red)}
+.gear .card p{font-size:16px}
+.steps{display:flex;gap:8px;overflow-x:auto;margin:10px -16px 6px;padding:2px 16px 8px;scroll-snap-type:x proximity}
+.steps>div{flex:none;width:112px;display:grid;grid-template-rows:auto 1fr 1fr;gap:6px;scroll-snap-align:start}
+.steps b{text-align:center}
+.steps span{background:var(--card);border-radius:12px;padding:9px 6px;text-align:center;font-weight:700;font-size:15px;line-height:1.15;display:grid;place-items:center;min-height:62px;overflow-wrap:anywhere}
+.steps span.paid{background:var(--ink);color:#fff}
+.steps span.off{opacity:.55}
+.steps span.got{background:#cfe9d2;color:#1d4a2b}
 #tip{position:absolute;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);width:min(520px,calc(100% - 32px));text-align:center;color:#fff;font-weight:700;background:rgba(23,25,31,.84);border-radius:14px;padding:10px 14px;pointer-events:none;transition:opacity .4s}
 #tip:empty{display:none}
 .coarse #tip{bottom:auto;top:calc(100px + var(--st))}
 
-@media (min-width:700px) and (min-aspect-ratio:1/1){
+@media (min-width:560px) and (min-aspect-ratio:1/1){
 	#ui{grid-template-columns:1fr}
 	.sheet{position:fixed;right:0;top:0;bottom:calc(64px + var(--sb));height:auto;width:min(54%,620px);border-radius:22px 0 0 0;padding-top:calc(20px + var(--st));padding-left:20px}
 	.with-sheet .bar{width:calc(100% - min(54%,620px))}
