@@ -105,6 +105,8 @@ input{width:100%;height:46px;border:2px solid #d9c78f;border-radius:12px;backgro
 #toast{position:fixed;left:50%;top:calc(64px + var(--st));transform:translate(-50%,-20px);background:var(--ink);color:#fff;border-radius:14px;padding:11px 17px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
+.sheet a{color:#b3230b;font-weight:700}
+
 /* бой */
 #top{position:absolute;top:calc(10px + var(--st));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;color:#fff;pointer-events:none;font-weight:800;white-space:nowrap}
 #top span{background:var(--ink);border-radius:12px;padding:8px 13px;font-variant-numeric:tabular-nums}

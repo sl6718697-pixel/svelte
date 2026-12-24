@@ -62,7 +62,7 @@ async function build(kind) {
 	if (!store) {
 		html = html
 			.replace('<link rel="stylesheet" href="style.css">', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n<meta name="theme-color" content="#0e5b55">\n<link rel="stylesheet" href="style.css">')
-			.replace('</body>', `<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){})</script>\n</body>`);
+			.replace('</body>', `<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net')navigator.serviceWorker.register('sw.js').catch(function(){})</script>\n</body>`);
 		for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable.png']) fs.copyFileSync(at('art', f), path.join(out, f));
 		put('manifest.webmanifest', JSON.stringify({
 			name: 'Тарарам', short_name: 'Тарарам', description: 'Музыкальная 3D-арена: двенадцать героев, десять карт, шесть режимов.',
@@ -71,7 +71,11 @@ async function build(kind) {
 		}, null, '\t'));
 	}
 	put('index.html', html);
-	put('privacy.html', read('privacy.html').replace(/<!--contact-->/g, String(owner.contact || '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)).replace(store ? /<!--site-->[\s\S]*?<!--\/site-->/g : /<!--\/?site-->/g, ''));
+	const contact = String(owner.contact || '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+	const privacy = (app) => read('privacy.html').replace(/<!--contact-->/g, () => contact).replace(app ? /<!--site-->[\s\S]*?<!--\/site-->/g : /<!--\/?site-->/g, '');
+	put('privacy.html', privacy(store));
+	// Эту страницу указывают в Play Console: в ней нет ни донатов, ни ссылки на версию с донатом
+	if (!store) put('privacy-app.html', privacy(true).replace(/<p><a href="index.html">.*\n/, ''));
 	put('licenses.txt', `three.js 0.186.1\n${read('lib/three.LICENSE.txt')}\n\nDela Gothic One, Sofia Sans Semi Condensed: SIL Open Font License 1.1\n${fs.readFileSync(at('node_modules/@fontsource/dela-gothic-one/LICENSE'), 'utf8')}`);
 	if (!store) {
 		const files = [];

@@ -1,0 +1,72 @@
+plugins {
+	id 'com.android.application'
+}
+
+// Ключ подписи лежит вне репозитория: android/keystore.properties и файл .jks
+def keys = new Properties()
+def keysFile = rootProject.file('keystore.properties')
+if (keysFile.exists()) keysFile.withInputStream { keys.load(it) }
+
+android {
+	namespace 'com.tararam.arena'
+	compileSdk 36
+	buildToolsVersion '36.0.0'
+
+	defaultConfig {
+		applicationId 'com.tararam.arena'
+		minSdk 24
+		targetSdk 36
+		// При каждом обновлении в Play Market увеличивай versionCode на 1
+		versionCode 1
+		versionName '1.0'
+	}
+
+	signingConfigs {
+		upload {
+			if (keysFile.exists()) {
+				storeFile rootProject.file(keys['storeFile'])
+				storePassword keys['storePassword']
+				keyAlias keys['keyAlias']
+				keyPassword keys['keyPassword']
+			}
+		}
+	}
+
+	flavorDimensions = ['shop']
+	productFlavors {
+		// для Play Market: без доната на карту
+		play { dimension 'shop' }
+		// для установки с сайта: с донатом
+		site {
+			dimension 'shop'
+			applicationIdSuffix '.site'
+		}
+	}
+
+	buildTypes {
+		release {
+			minifyEnabled false
+			if (keysFile.exists()) signingConfig signingConfigs.upload
+		}
+	}
+
+	compileOptions {
+		sourceCompatibility JavaVersion.VERSION_17
+		targetCompatibility JavaVersion.VERSION_17
+	}
+}
+
+// Игра попадает в приложение из dist: сначала npm run build
+def games = [play: 'store', site: 'site']
+games.each { flavor, dir ->
+	def copyGame = tasks.register("copyGame${flavor.capitalize()}", Sync) {
+		from(rootProject.file("../dist/${dir}")) {
+			exclude 'sw.js', 'manifest.webmanifest', 'icon-*.png'
+		}
+		into layout.projectDirectory.dir("src/${flavor}/assets/game")
+		doFirst {
+			if (!rootProject.file("../dist/${dir}/index.html").exists()) throw new GradleException('Сначала собери игру: npm run build')
+		}
+	}
+	tasks.matching { it.name.startsWith("merge${flavor.capitalize()}") && it.name.endsWith('Assets') || it.name.toLowerCase().contains("${flavor}release") && it.name.toLowerCase().contains('lint') }.configureEach { dependsOn copyGame }
+}

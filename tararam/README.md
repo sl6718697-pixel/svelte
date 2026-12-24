@@ -31,6 +31,21 @@ npm run build
 
 `kassa.html` содержит секретный ключ. В репозитории её нет и быть не должно.
 
+## Приложение для Android
+
+Проект лежит в `android/`: WebView, который открывает игру из файлов внутри приложения. Нужны JDK 17+, Android SDK 36 и Gradle 8.13+.
+
+```bash
+npm run build
+cd android
+gradle bundlePlayRelease assembleSiteRelease
+```
+
+- `bundlePlayRelease`: файл `.aab` для Play Market, без доната на карту.
+- `assembleSiteRelease`: `.apk` для раздачи с сайта, с донатом.
+
+Подпись берётся из `android/keystore.properties` и файла `.jks`. Их нет в репозитории, потеряешь ключ, и обновить `.apk` с сайта не получится. Перед каждым обновлением увеличивай `versionCode` в `android/app/build.gradle`.
+
 ## Что где
 
 | Файл | Что внутри |

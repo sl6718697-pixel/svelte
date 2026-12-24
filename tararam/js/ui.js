@@ -187,7 +187,7 @@ function more() {
 		<div class="row" style="margin-top:14px"><button class="btn ${save.music ? '' : 'alt'}" data-do="music">Музыка: ${save.music ? 'вкл' : 'выкл'}</button><button class="btn ${save.sound ? '' : 'alt'}" data-do="sound">Звуки: ${save.sound ? 'вкл' : 'выкл'}</button></div>
 		<div class="panel"><p>${STORE ? 'Твой ID игрока.' : 'Твой ID. Он нужен, чтобы получить код за донат.'}</p><div class="row"><span class="id">${save.id}</span><button class="btn alt" data-copy="${save.id}">Скопировать</button></div></div>
 		<div class="panel"><p><b>Как играть</b></p><p>На телефоне: левый палец бежит, правый тянет прицел и отпускает удар. Короткий тап справа сам бьёт ближайшего.</p><p>На компьютере: WASD, мышь, левая кнопка бьёт, правая кнопка или пробел запускает соло, Q достаёт карманное оружие.</p><p>Вокруг героя сжимается кольцо. Ударь, когда оно вспыхнет, и урон вырастет на четверть.</p><p>В укрытии тебя не видно, пока не ударишь или пока соперник не подойдёт вплотную.</p></div>
-		<div class="panel"><p>Боёв: ${save.matches}, побед: ${save.wins}. Прогресс хранится на этом устройстве.</p></div>`;
+		<div class="panel"><p>Боёв: ${save.matches}, побед: ${save.wins}. Прогресс хранится на этом устройстве.</p><p><a href="privacy.html">Политика конфиденциальности</a></p></div>`;
 }
 function where() {
 	return `<h2>Куда играть</h2><h3>Режим</h3><div class="opts">${MODES.map((m) => `<button class="opt text" data-mode="${m.id}" aria-pressed="${m.id === save.mode}"><div><b>${m.name}</b><span>${m.text}</span></div></button>`).join('')}</div>
@@ -262,6 +262,36 @@ function go(t) {
 	render();
 }
 export const goHome = () => go('play');
+// Кнопка «Назад» на телефоне. false значит, что закрывать больше нечего.
+export function back(playing) {
+	if (!modal.hidden) {
+		if (modal.querySelector('[data-do=close]')) close();
+		return true;
+	}
+	if (playing) {
+		confirmQuit();
+		return true;
+	}
+	if (tab === 'play') return false;
+	goHome();
+	return true;
+}
+async function copy(text) {
+	try {
+		await navigator.clipboard.writeText(text);
+		return true;
+	} catch {
+		// старые браузеры и страницы, открытые с диска
+		const a = document.createElement('textarea');
+		a.value = text;
+		a.style.cssText = 'position:fixed;top:0;opacity:0';
+		document.body.append(a);
+		a.select();
+		const ok = document.execCommand('copy');
+		a.remove();
+		return ok;
+	}
+}
 
 function click(e) {
 	const b = e.target.closest('button,[data-try]');
@@ -281,7 +311,7 @@ function click(e) {
 		return render();
 	}
 	if (d.copy) {
-		navigator.clipboard?.writeText(d.copy).then(() => toast('Скопировано'), () => toast('Не вышло. Выдели текст и скопируй вручную.'));
+		copy(d.copy).then((ok) => toast(ok ? 'Скопировано' : 'Не вышло. Выдели текст и скопируй вручную.'));
 		return;
 	}
 	if (d.pack) return donate(PACKS.find((p) => p.id === d.pack));

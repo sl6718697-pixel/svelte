@@ -40,6 +40,12 @@ export function unlock() {
 	}
 	if (ctx.state === 'suspended') ctx.resume();
 }
+// Игра свёрнута: звук молчит, а такт потом продолжается с нужного места.
+export function sleep(on) {
+	if (!ctx) return;
+	if (on) ctx.suspend();
+	else ctx.resume();
+}
 export function applyVolume() {
 	if (!ctx) return;
 	musicBus.gain.value = save.music ? 0.42 : 0;
