@@ -25,6 +25,7 @@ const fresh = () => ({
 	daily: 0, // время последнего ежедневного подарка
 	double: false,
 	used: [], // использованные коды
+	bought: {}, // покупки Google Play: метка покупки и набор
 	matches: 0,
 	wins: 0,
 	music: true,
@@ -48,8 +49,9 @@ function read() {
 export function store() {
 	try {
 		localStorage.setItem(KEY, JSON.stringify(save));
+		return true;
 	} catch {
-		/* хранилище недоступно: играем без сохранения */
+		return false; // хранилище недоступно: играем без сохранения
 	}
 }
 store();
@@ -85,13 +87,32 @@ export function grantPack(id) {
 	return p;
 }
 
+// Покупка из Google Play. Одну и ту же метку выдаём один раз.
+export function grantBought(p, token, count) {
+	if (save.bought[token]) return 'old';
+	save.bought[token] = p.id;
+	if (!store()) {
+		delete save.bought[token];
+		return 'failed';
+	}
+	for (let i = 0; i < count; i++) grantPack(p.id);
+	return 'new';
+}
+// Всё, что набор даёт навсегда, уже есть
+export function hasPack(p) {
+	const heroes = p.heroes === 'all' ? HEROES.map((h) => h.id) : p.heroes || [];
+	const skins = p.skins ? SKINS.filter((s) => p.skins === 'all' || s.cur === p.skins).map((s) => s.id) : p.skin ? [p.skin] : [];
+	if (!heroes.length && !skins.length && !p.gear && !p.trails && !p.pass && !p.double) return false;
+	return heroes.every((h) => save.heroes[h]) && skins.every((s) => save.skins.includes(s)) && (!p.gear || GEAR.every((g) => save.gears.includes(g.id))) && (!p.trails || TRAILS.every((t) => save.trails.includes(t.id))) && (!p.pass || save.pass) && (!p.double || save.double);
+}
+
 // Абонемент: 20 шагов, верхний ряд бесплатный, нижний открывается набором «Абонемент».
 export const STEP = 30;
 export const PASS = [
 	['n60', 'r25'], ['n70', 'n200'], ['r8', 'r30'], ['n80', 't:leaves'], ['g1', 'r35'],
 	['n90', 'n300'], ['r10', 'r35'], ['n100', 'g:shaker'], ['n110', 'r40'], ['g1', 's:duda-duck'],
-	['n120', 'n400'], ['r12', 'r45'], ['n130', 'g2'], ['n140', 'r50'], ['g2', 't:sparks'],
-	['n150', 'n500'], ['r15', 'r60'], ['n170', 'g3'], ['r20', 'r80'], ['s:bubna-flower', 's:guslya-crown']
+	['n120', 'n400'], ['r12', 'r45'], ['n130', 'n450'], ['n140', 'r50'], ['g2', 't:sparks'],
+	['n150', 'n500'], ['r15', 'r60'], ['n170', 'r70'], ['r20', 'r80'], ['s:bubna-flower', 's:guslya-crown']
 ];
 export const stepNow = () => Math.min(PASS.length, Math.floor(save.steps / STEP));
 export function passLabel(x) {

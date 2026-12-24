@@ -1,5 +1,6 @@
 import { HEROES, SKINS, PACKS, MODES, MAPS, GEAR, TRAILS, LEVEL_MAX, levelCost, levelMul, heroById, gridOf, N } from './data.js';
-import { save, store, openGift, dailyReady, CLAPS_PER_GIFT, DAY, PASS, STEP, stepNow, passLabel, passWait, takePass } from './save.js';
+import { save, store, openGift, dailyReady, CLAPS_PER_GIFT, DAY, PASS, STEP, stepNow, passLabel, passWait, takePass, hasPack } from './save.js';
+import * as play from './play.js';
 import { PAYMENT, PRICES, STORE } from './config.js';
 import { redeem } from './codes.js';
 import { sfx, applyVolume } from './audio.js';
@@ -135,7 +136,22 @@ function skinCard(s, h) {
 	const act = worn ? '<button class="btn alt" disabled>Надет</button>' : has ? `<button class="btn" data-wear="${id}" data-of="${h.id}" ${own ? '' : 'disabled'}>Надеть</button>` : s.cur === 'pack' ? '<button class="btn alt" data-tab="shop">В наборе</button>' : `<button class="btn" data-buy="${id}">${money(s.cur, s.price)}</button>`;
 	return `<div class="card ${look?.id === id || (!look && worn) ? 'on' : ''}" data-try="${id}" data-of="${h.id}"><b>${s ? s.name : 'Обычный'}</b><div class="dots">${[L.main, L.second, L.accent].map((c) => `<i style="background:${c}"></i>`).join('')}</div>${act}</div>`;
 }
-const canPay = (id) => PRICES[id] && PAYMENT.contact && (PAYMENT.link || PAYMENT.card);
+const canPay = (id) => (STORE ? play.prices[id] : PRICES[id] && PAYMENT.contact && (PAYMENT.link || PAYMENT.card));
+// Есть ли в этой сборке покупки: на сайте всегда, в магазинной только внутри приложения
+const sells = !STORE || play.inPlay;
+const priceOf = (id) => (STORE ? play.prices[id] : `${PRICES[id]}\u00a0${PAYMENT.currency}`);
+function packButton(p) {
+	if (hasPack(p)) return '<button class="btn alt" disabled>Уже есть</button>';
+	return `<button class="btn red" data-pack="${p.id}" ${canPay(p.id) ? '' : 'disabled'}>${canPay(p.id) ? priceOf(p.id) : PRICES[p.id] ? `${priceOf(p.id)}, скоро` : 'Цена скоро'}</button>`;
+}
+function packList() {
+	if (!sells) return '<p>Всё здесь покупается за пластинки. Их дают подарки и абонемент.</p>';
+	const list = PACKS.filter((p) => !STORE || play.prices[p.id] || Object.values(save.bought).includes(p.id)).sort((a, b) => (PRICES[a.id] || 1e9) - (PRICES[b.id] || 1e9));
+	if (!list.length) return '<p>Наборы пока не загрузились. Проверь интернет.</p><div class="row" style="margin-top:12px"><button class="btn" data-do="reload">Загрузить ещё раз</button></div>';
+	return `<p>${STORE ? 'Оплата проходит через Google Play.' : 'Наборы за донат.'} Что внутри, видно сразу, платных сюрпризов нет.</p>
+		<div class="cards packs" style="margin-top:12px">${list.map((p) => `<div class="card">${icPack(PACK_ICON[p.id])}<div><b>${p.name}</b><ul>${p.lines.map((l) => `<li>${l}</li>`).join('')}</ul></div>
+			${packButton(p)}</div>`).join('')}</div>${STORE ? '<p style="margin-top:10px">Если тебе нет 18 лет, сначала спроси родителей. Наборы с героями, обликами и абонементом вернутся, если переустановить игру.</p>' : ''}`;
+}
 function gear() {
 	return `<h2>Карманное оружие</h2><p>Подходит любому герою. В бою это бирюзовая кнопка или клавиша Q, потом оно перезаряжается.</p>
 		<div class="cards gear" style="margin-top:12px">${GEAR.map((g) => {
@@ -151,13 +167,9 @@ function trails() {
 		return `<div class="card ${on ? 'on' : ''}"><b>${t.name}</b><div class="dots">${t.cols.map((c) => `<i style="background:${c}"></i>`).join('')}</div>${has ? `<button class="btn ${on ? 'alt' : ''}" data-trail="${on ? '' : t.id}">${on ? 'Снять' : 'Включить'}</button>` : `<button class="btn" data-trailbuy="${t.id}">${money('records', t.price)}</button>`}</div>`;
 	}).join('')}</div>`;
 }
-const packOrder = () => PACKS.slice().sort((a, b) => (PRICES[a.id] || 1e9) - (PRICES[b.id] || 1e9));
 function shop() {
 	const rest = SKINS.filter((s) => s.cur === 'records' && !save.skins.includes(s.id));
-	const packs = STORE ? '<p>Всё здесь покупается за пластинки. Их дают подарки и абонемент.</p>' : `<p>Наборы за донат. Что внутри, видно сразу, платных сюрпризов нет.</p>
-		<div class="cards packs" style="margin-top:12px">${packOrder().map((p) => `<div class="card">${icPack(PACK_ICON[p.id])}<div><b>${p.name}</b><ul>${p.lines.map((l) => `<li>${l}</li>`).join('')}</ul></div>
-			<button class="btn red" data-pack="${p.id}" ${canPay(p.id) ? '' : 'disabled'}>${canPay(p.id) ? `${PRICES[p.id]} ${PAYMENT.currency}` : PRICES[p.id] ? `${PRICES[p.id]} ${PAYMENT.currency}, скоро` : 'Цена скоро'}</button></div>`).join('')}</div>`;
-	return `<h2>Магазин</h2>${packs}${trails()}
+	return `<h2>Магазин</h2>${packList()}${trails()}
 		${rest.length ? `<h3>Облики за пластинки</h3><div class="cards">${rest.map((s) => skinCard(s, heroById(s.hero)).replace('<b>', `<b>${heroById(s.hero).name}: `)).join('')}</div>` : ''}
 		<h3>Обмен</h3><div class="row"><button class="btn" data-do="swap">${ic('record')}30 на ${ic('note')}250</button></div>
 		${STORE ? '' : `<h3>Есть код за донат?</h3>${codeForm()}`}`;
@@ -173,9 +185,9 @@ function gifts() {
 		const got = i < (paid ? save.paidTaken : save.freeTaken);
 		return `<span class="${paid ? 'paid' : ''} ${got ? 'got' : i < st && (!paid || save.pass) ? '' : 'off'}">${passLabel(x)}</span>`;
 	};
-	const pass = `<h3>Абонемент</h3><p>Каждые ${STEP} набранных аплодисментов открывают шаг. Сейчас шаг ${st} из ${PASS.length}.${STORE ? '' : save.pass ? ' Чёрный ряд открыт.' : ' Чёрный ряд открывает набор «Абонемент».'}</p>
-		<div class="steps">${PASS.map((p, i) => `<div><b>${i + 1}</b>${cell(p[0], i, false)}${STORE ? '' : cell(p[1], i, true)}</div>`).join('')}</div>
-		<div class="row">${wait2 ? `<button class="btn red" data-do="pass">Забрать награды (${wait2})</button>` : ''}${save.pass || STORE ? '' : '<button class="btn" data-tab="shop">К набору «Абонемент»</button>'}</div>`;
+	const pass = `<h3>Абонемент</h3><p>Каждые ${STEP} набранных аплодисментов открывают шаг. Сейчас шаг ${st} из ${PASS.length}.${!sells && !save.pass ? '' : save.pass ? ' Чёрный ряд открыт.' : ' Чёрный ряд открывает набор «Абонемент».'}</p>
+		<div class="steps">${PASS.map((p, i) => `<div><b>${i + 1}</b>${cell(p[0], i, false)}${sells || save.pass ? cell(p[1], i, true) : ''}</div>`).join('')}</div>
+		<div class="row">${wait2 ? `<button class="btn red" data-do="pass">Забрать награды (${wait2})</button>` : ''}${save.pass || !sells ? '' : '<button class="btn" data-tab="shop">К набору «Абонемент»</button>'}</div>`;
 	return `<h2>Подарки</h2><p>Они бесплатные: один каждый день и ещё по одному за каждые ${CLAPS_PER_GIFT} аплодисментов.</p>
 		<div class="row" style="margin:14px 0"><button class="btn red wide" data-do="open" ${n ? '' : 'disabled'}>${n ? `Открыть подарок (${n})` : 'Пока пусто'}</button></div>
 		<div class="panel"><p><b>До следующего за аплодисменты: ${left}</b></p><div class="prog"><u style="width:${100 - (left / CLAPS_PER_GIFT) * 100}%"></u></div></div>
@@ -243,7 +255,7 @@ export function confirmQuit() {
 function spend(cur, n) {
 	if (save[cur] < n) {
 		sfx('no');
-		toast(cur === 'notes' ? 'Не хватает нот. Их дают за бои и в подарках.' : `Не хватает пластинок. Они бывают в подарках${STORE ? '' : ' и магазине'}.`);
+		toast(cur === 'notes' ? 'Не хватает нот. Их дают за бои и в подарках.' : `Не хватает пластинок. Они бывают в подарках${sells ? ' и магазине' : ''}.`);
 		return false;
 	}
 	save[cur] -= n;
@@ -262,6 +274,18 @@ function go(t) {
 	render();
 }
 export const goHome = () => go('play');
+// Ответы Google Play
+export function playEvent(what, packs) {
+	if (what === 'pending') return toast('Оплата ещё идёт. Набор появится, когда Google её подтвердит.');
+	if (what === 'error') return toast('Покупка не прошла. Если деньги всё же списались, набор придёт сам.');
+	if (what === 'bought') {
+		if (tab === 'shop' && modal.hidden) {
+			app.party();
+			open(`<h2>Спасибо!</h2><p>${packs.map((p) => `Набор «${p.name}» получен: ${p.lines.join(', ')}.`).join('</p><p>')}</p><button class="btn red" data-do="close">Ура</button>`);
+		} else toast(packs.length > 1 ? 'Покупки получены' : `Набор «${packs[0].name}» получен`);
+	}
+	if (tab === 'shop' || tab === 'gifts' || what === 'bought') render();
+}
 // Кнопка «Назад» на телефоне. false значит, что закрывать больше нечего.
 export function back(playing) {
 	if (!modal.hidden) {
@@ -314,7 +338,7 @@ function click(e) {
 		copy(d.copy).then((ok) => toast(ok ? 'Скопировано' : 'Не вышло. Выдели текст и скопируй вручную.'));
 		return;
 	}
-	if (d.pack) return donate(PACKS.find((p) => p.id === d.pack));
+	if (d.pack) return STORE ? play.buy(d.pack) : donate(PACKS.find((p) => p.id === d.pack));
 	if (d.buy) {
 		const s = SKINS.find((x) => x.id === d.buy);
 		if (!spend(s.cur, s.price)) return;
@@ -403,6 +427,8 @@ function click(e) {
 			return render();
 		case 'open':
 			return unwrap();
+		case 'reload':
+			return play.start();
 		case 'pass': {
 			const got = takePass();
 			app.party();

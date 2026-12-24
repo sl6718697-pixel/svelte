@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
 
 	private FrameLayout root;
 	private WebView web;
+	private Shop shop;
 
 	@Override
 	protected void onCreate(Bundle state) {
@@ -42,6 +43,7 @@ public class MainActivity extends Activity {
 			p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 			getWindow().setAttributes(p);
 		}
+		shop = new Shop(this);
 		root = new FrameLayout(this);
 		setContentView(root);
 		openGame();
@@ -62,6 +64,7 @@ public class MainActivity extends Activity {
 		s.setAllowContentAccess(false);
 		s.setTextZoom(100);
 		web.setWebViewClient(new Client());
+		shop.attach(web);
 		root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		web.loadUrl(START);
 	}
@@ -130,6 +133,7 @@ public class MainActivity extends Activity {
 	protected void onResume() {
 		super.onResume();
 		web.onResume();
+		shop.refresh();
 	}
 
 	@Override
@@ -140,6 +144,7 @@ public class MainActivity extends Activity {
 
 	@Override
 	protected void onDestroy() {
+		shop.close();
 		root.removeAllViews();
 		web.destroy();
 		super.onDestroy();

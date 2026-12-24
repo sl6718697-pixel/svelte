@@ -6,7 +6,8 @@ import { recordTexture } from './world.js';
 import { Game, SOLO_NEED } from './game.js';
 import { makeInput } from './input.js';
 import * as audio from './audio.js';
-import { initUi, results, goHome, confirmQuit, close, back, gearIcon } from './ui.js';
+import { initUi, results, goHome, confirmQuit, close, back, gearIcon, playEvent } from './ui.js';
+import * as play from './play.js';
 
 const $ = (s) => document.querySelector(s);
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, powerPreference: 'high-performance' });
@@ -286,6 +287,7 @@ resize();
 $('#quit').addEventListener('click', confirmQuit);
 // вызывается из приложения для Android
 window.tararamBack = () => back(!!game);
+play.start(playEvent);
 document.addEventListener('visibilitychange', () => audio.sleep(document.hidden));
 addEventListener('pointerdown', () => audio.unlock());
 addEventListener('keydown', () => audio.unlock());

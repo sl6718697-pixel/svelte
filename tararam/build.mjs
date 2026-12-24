@@ -72,7 +72,7 @@ async function build(kind) {
 	}
 	put('index.html', html);
 	const contact = String(owner.contact || '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-	const privacy = (app) => read('privacy.html').replace(/<!--contact-->/g, () => contact).replace(app ? /<!--site-->[\s\S]*?<!--\/site-->/g : /<!--\/?site-->/g, '');
+	const privacy = (app) => read('privacy.html').replace(/<!--contact-->/g, () => contact).replace(app ? /<!--site-->[\s\S]*?<!--\/site-->/g : /<!--app-->[\s\S]*?<!--\/app-->\n?/g, '').replace(/<!--\/?(site|app)-->/g, '');
 	put('privacy.html', privacy(store));
 	// Эту страницу указывают в Play Console: в ней нет ни донатов, ни ссылки на версию с донатом
 	if (!store) put('privacy-app.html', privacy(true).replace(/<p><a href="index.html">.*\n/, ''));
